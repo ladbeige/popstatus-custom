@@ -67,5 +67,9 @@ void configSave();
 String configToJson();
 bool configFromJson(const String &json);
 
+// Local-only guard: the firmware may only connect to private network addresses (10.x, 172.16-31.x, 192.168.x, 169.254.x).
+// Anything else, including website names and public IPs, is refused.
+bool isPrivateIp(const String &s);
+
 const char *effectName(uint8_t id);
 const char *stateName(uint8_t id);

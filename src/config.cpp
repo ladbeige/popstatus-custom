@@ -16,6 +16,13 @@ static const char *STATE_NAMES[ST_COUNT] = {
   "Offline", "Idle", "Heating", "Printing", "Paused", "Complete", "Error"
 };
 
+bool isPrivateIp(const String &s) {
+  IPAddress ip;
+  if (!ip.fromString(s)) return false;           // names like "example.com" are not accepted
+  uint8_t a = ip[0], b = ip[1];
+  return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 169 && b == 254);
+}
+
 const char *effectName(uint8_t id) { return id < FX_COUNT ? EFFECT_NAMES[id] : "?"; }
 const char *stateName(uint8_t id) { return id < ST_COUNT ? STATE_NAMES[id] : "?"; }
 
@@ -91,7 +98,10 @@ bool configFromJson(const String &json) {
   if (d["ssid"].is<const char *>()) cfg.ssid = (const char *)d["ssid"];
   if (d["pass"].is<const char *>()) cfg.pass = (const char *)d["pass"];
   if (d["host"].is<const char *>() && strlen(d["host"]) > 0) cfg.host = (const char *)d["host"];
-  if (d["printerHost"].is<const char *>()) cfg.printerHost = (const char *)d["printerHost"];
+  if (d["printerHost"].is<const char *>()) {
+    String h = (const char *)d["printerHost"];
+    if (h.length() == 0 || isPrivateIp(h)) cfg.printerHost = h;   // public addresses are ignored
+  }
   if (d["printerPort"].is<int>()) cfg.printerPort = constrain((int)d["printerPort"], 1, 65535);
   return true;
 }

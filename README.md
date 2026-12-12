@@ -21,6 +21,7 @@ I added this section because I wasn't sure what the original firmware does with 
 - No audio is saved, not in memory and not in flash.
 - No audio, and no loudness values, are sent over the network. The settings page and the API don't expose anything from the mic.
 - The firmware doesn't connect to the internet at all. The only things it talks to are your printer and your own network (the settings page, and a printer scan on your local network).
+- This is enforced in the code, not just promised: the only connections it can open are to private network addresses (10.x, 172.16-31.x, 192.168.x). A public IP or a website name is refused, so it can't be pointed at the internet, even by mistake.
 
 You can check this in `micUpdate()` in `src/main.cpp`.
 

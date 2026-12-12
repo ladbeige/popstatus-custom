@@ -116,12 +116,14 @@ static float heatFraction(JsonVariantConst o) {
   return constrain(tmp / tgt, 0.f, 1.f);
 }
 
+// Local-only: this is the only place the firmware opens a connection (plus the local printer scan).
+// Both are limited to private network addresses by isPrivateIp(), so nothing can reach the internet.
 static void pollPrinter() {
   static uint32_t last = 0;
   if (millis() - last < 1000) return;
   last = millis();
   String host = cfg.printerHost;
-  if (WiFi.status() != WL_CONNECTED || host.length() == 0) { printerLink = false; return; }
+  if (WiFi.status() != WL_CONNECTED || host.length() == 0 || !isPrivateIp(host)) { printerLink = false; return; }
 
   HTTPClient http;
   http.setConnectTimeout(800);
@@ -211,7 +213,7 @@ static void scanWorker(void *arg) {
 }
 
 static void startScan() {
-  if (scanState == 1 || apMode || WiFi.status() != WL_CONNECTED) return;
+  if (scanState == 1 || apMode || WiFi.status() != WL_CONNECTED || !isPrivateIp(WiFi.localIP().toString())) return;
   if (!scanMx) scanMx = xSemaphoreCreateMutex();
   foundN = 0; scanDone = 0; workersLeft = 4; scanState = 1;
   scanBase = WiFi.localIP();
@@ -235,6 +237,13 @@ static void setupWeb() {
   server.on("/api/config", HTTP_GET, [] { sendJson(configToJson()); });
   server.on("/api/config", HTTP_POST, [] {
     String b = server.arg("plain");
+    {
+      JsonDocument chk;
+      if (!deserializeJson(chk, b) && chk["printerHost"].is<const char *>()) {
+        String h = (const char *)chk["printerHost"];
+        if (h.length() && !isPrivateIp(h)) { server.send(400, "text/plain", "local network addresses only"); return; }
+      }
+    }
     String oldHost = cfg.host, oldSsid = cfg.ssid, oldPass = cfg.pass;
     if (!configFromJson(b)) { server.send(400, "text/plain", "bad json"); return; }
     JsonDocument d; deserializeJson(d, b);
