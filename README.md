@@ -1,0 +1,50 @@
+# PopStatus custom firmware
+
+My own firmware for the BIQU PopStatus LED bar (the ESP32-C3 one with 27 LEDs). I wanted more lighting options than the stock firmware has, so I wrote this. It reads the status of a Klipper printer through Moonraker. I run it with a Snapmaker U1 and haven't tried other printers.
+
+Not made by or connected to BIQU / BigTreeTech. Their original firmware and case files are here: https://github.com/bigtreetech/PopStatus. None of their code or files are in this repo.
+
+## What it does
+- 25 effects. The stock ones (solid, breathing, flashing, flowing, marquee, colour cycle, rainbow, progress bar, sound reactive) plus Knight Rider, Cylon, flux capacitor, lightsaber, warp core, tractor beam, HAL 9000, Tron, Matrix rain, red alert, arc reactor, hyperspace jump, portal, teleporter and proton pack.
+- Each printer state (offline, idle, heating, printing, paused, complete, error) gets its own effect, colours, speed and brightness.
+- "Always on" mode to keep one effect running no matter what the printer is doing.
+- Any effect can react to sound, so it gets brighter and dimmer with the noise in the room.
+- Settings page at `http://popstatus.local`, a simple one-tap page for your phone at `/quick`, and a button to find printers on your network.
+- You can upload new firmware from the settings page.
+
+## Microphone
+The mic is only used to measure how loud it is. Audio isn't recorded, saved or sent anywhere. Each chunk of sound is turned into one loudness number and then overwritten. Nothing from the mic is available on the web page or the API. You can check this in `micUpdate()` in `src/main.cpp`.
+
+## Installing
+Back up the original firmware first so you can go back:
+
+    python -m pip install esptool
+    esptool --chip esp32c3 --port COMPORT read-flash 0 0x400000 stock-backup.bin
+
+Then flash this one. This only writes the app, so your Wi-Fi settings stay:
+
+    esptool --chip esp32c3 --port COMPORT erase-region 0xc000 0x2000
+    esptool --chip esp32c3 --port COMPORT write-flash 0x10000 releases/popstatus_custom_firmware.bin
+
+On the first start it copies the Wi-Fi and printer address from the stock firmware, so it should reconnect by itself. If it has nothing to copy it makes a Wi-Fi network called "PopStatus-Setup"; connect to it and open http://192.168.4.1.
+
+To go back to the original: `esptool --chip esp32c3 --port COMPORT write-flash 0 stock-backup.bin`
+
+After that you can update it from the Device tab on the settings page.
+
+## Building
+Install [PlatformIO](https://platformio.org) and run `pio run`. The result is in `.pio/build/popstatus/firmware.bin`.
+
+## Pins on the board
+I got these by looking at the stock firmware.
+
+| What | Pin |
+|---|---|
+| LED data | GPIO5 |
+| Mic chip (ES8311) I2C | SDA 2, SCL 3 |
+| I2S | MCLK 0, BCK 1, WS 4, DOUT 7, DIN 10 |
+
+The flash layout is the same as the stock one.
+
+## State of things
+Works on my PopStatus with my U1. The mic sensitivity may need adjusting. Use it at your own risk.
