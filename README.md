@@ -12,8 +12,15 @@ Not made by or connected to BIQU / BigTreeTech. Their original firmware and case
 - Settings page at `http://popstatus.local`, a simple one-tap page for your phone at `/quick`, and a button to find printers on your network.
 - You can upload new firmware from the settings page.
 
-## Microphone
-The mic is only used to measure how loud it is. Audio isn't recorded, saved or sent anywhere. Each chunk of sound is turned into one loudness number and then overwritten. Nothing from the mic is available on the web page or the API. You can check this in `micUpdate()` in `src/main.cpp`.
+## Microphone: local only
+The microphone never records anything and never sends anything online. Everything stays on the device.
+
+- It is only used to measure how loud the room is. Each chunk of sound is turned into one loudness number and then thrown away.
+- No audio is saved, not in memory and not in flash.
+- No audio, and no loudness values, are sent over the network. The settings page and the API don't expose anything from the mic.
+- The firmware doesn't connect to the internet at all. The only things it talks to are your printer and your own network (the settings page, and a printer scan on your local network).
+
+You can check this in `micUpdate()` in `src/main.cpp`.
 
 ## Installing
 Back up the original firmware first so you can go back:
