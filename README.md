@@ -15,6 +15,8 @@ Not made by or connected to BIQU / BigTreeTech. Their original firmware and case
 ## Microphone: local only
 The microphone never records anything and never sends anything online. Everything stays on the device.
 
+I added this section because I wasn't sure what the original firmware does with the microphone, and I didn't want to have to wonder about my own. I haven't claimed anything about the stock firmware, I just made sure this one is clear.
+
 - It is only used to measure how loud the room is. Each chunk of sound is turned into one loudness number and then thrown away.
 - No audio is saved, not in memory and not in flash.
 - No audio, and no loudness values, are sent over the network. The settings page and the API don't expose anything from the mic.
