@@ -16,6 +16,7 @@ static uint32_t rngState = 0x12345678;
 static inline uint32_t rnd() { rngState ^= rngState << 13; rngState ^= rngState >> 17; rngState ^= rngState << 5; return rngState; }
 static inline float frand() { return (rnd() & 0xFFFFFF) / 16777216.f; }
 static inline float frac(float x) { return x - floorf(x); }
+static inline float hash01(uint32_t x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return (x & 0xFFFFFF) / 16777216.f; }
 static inline float clamp01(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
 
 static RGBf hsv(float h, float s, float v) {
@@ -336,6 +337,326 @@ static void render(Layer &L, int n, float dt, const FxInputs &in, RGBf *out, flo
         if (i + 1 >= lit) out[i] = mix(out[i], WHITE, 0.4f + 0.3f * sinf(t * 20));
       } else out[i] = mul(c1, 0.03f);
     }
+  } break;
+
+  case FX_AMBULANCE: {
+    float th = 2 * PI * t * sp * 0.9f;
+    float aL = fmaxf(0, sinf(th)); aL *= aL;
+    float aR = fmaxf(0, -sinf(th)); aR *= aR;
+    for (int i = 0; i < n; i++) {
+      float wl = clamp01((c - i) / 3.f + 0.5f);
+      out[i] = add(mul(c1, (0.04f + aL) * wl), mul(c2, (0.04f + aR) * (1 - wl)));
+    }
+  } break;
+
+  case FX_POLICE: {
+    float H = 0.55f / sp;
+    bool leftTurn = frac(t / (2 * H)) < 0.5f;
+    float u = frac(t / H);
+    bool on = u < 0.22f || (u >= 0.33f && u < 0.55f);
+    for (int i = 0; i < n; i++) {
+      bool left = i < n / 2.f;
+      float v = (left == leftTurn && on) ? 1.f : 0.03f;
+      out[i] = mul(left ? c1 : c2, v);
+    }
+  } break;
+
+  case FX_FIRETRUCK: {
+    float s = 0.5f + 0.5f * sinf(2 * PI * t * sp * 0.6f);
+    fadeTrail(L, n, dt, 0.09f);
+    stamp(L, n, s * (n - 1), 2.2f, c1);
+    stamp(L, n, (1 - s) * (n - 1), 2.2f, c2);
+    for (int i = 0; i < n; i++) out[i] = add(L.trail[i], mul(c1, 0.03f));
+  } break;
+
+  case FX_HAZARD: {
+    bool on = frac(t * sp * 0.75f) < 0.5f;
+    for (int i = 0; i < n; i++) out[i] = on ? c1 : mul(c1, 0.02f);
+  } break;
+
+  case FX_TURN: {
+    float u = frac(t * sp * 0.8f);
+    float fill = u < 0.55f ? u / 0.55f * n : (u < 0.8f ? n : 0);
+    for (int i = 0; i < n; i++) out[i] = add(mul(c1, clamp01(fill - i)), mul(c1, 0.02f));
+  } break;
+
+  case FX_BEACON: {
+    float th = 2 * PI * t * sp * 0.7f;
+    RGBf hot = mix(c1, WHITE, 0.25f);
+    for (int i = 0; i < n; i++) {
+      float x = (float)i / (n - 1);
+      float v = powf(fmaxf(0, cosf(th - x * PI)), 8);
+      out[i] = add(mul(c1, 0.05f), mul(hot, v));
+    }
+  } break;
+
+  case FX_LIGHTHOUSE: {
+    float th = 2 * PI * t * sp * 0.18f;
+    float pos = c + (c + 4) * sinf(th);
+    float inten = 0.35f + 0.65f * (0.5f + 0.5f * cosf(th));
+    for (int i = 0; i < n; i++) {
+      float d = i - pos;
+      out[i] = add(c2, mul(c1, expf(-d * d / 11.5f) * inten));
+    }
+  } break;
+
+  case FX_CANDLE: {
+    if (t >= L.m[1]) { L.m[0] = 0.55f + 0.45f * frand(); L.m[1] = t + 0.04f + 0.1f * frand(); }
+    L.m[2] += (L.m[0] - L.m[2]) * clamp01(dt * 14);
+    for (int i = 0; i < n; i++) {
+      float d = fabsf(i - c) / half;
+      float g = expf(-(d * 1.9f) * (d * 1.9f));
+      out[i] = mul(mix(c1, c2, g * g), (0.04f + g) * L.m[2]);
+    }
+  } break;
+
+  case FX_CAMPFIRE:
+    for (int i = 0; i < n; i++) {
+      if (frand() < dt * 9 * sp) L.trail[i].g = 0.15f + 0.85f * frand();
+      L.trail[i].r += (L.trail[i].g - L.trail[i].r) * clamp01(dt * 10);
+      float dn = fabsf(i - c) / half;
+      float v = clamp01(L.trail[i].r * (1.15f - 0.4f * dn));
+      out[i] = v < 0.5f ? mul(c1, v * 2) : mix(c1, c2, (v - 0.5f) * 2);
+    }
+    break;
+
+  case FX_LAVA: {
+    float bp[4];
+    for (int k2 = 0; k2 < 4; k2++) bp[k2] = c + c * 0.9f * sinf(t * sp * (0.22f + 0.11f * k2) + k2 * 1.9f);
+    float w = 1.5f + n * 0.05f;
+    for (int i = 0; i < n; i++) {
+      float f = 0;
+      for (int k2 = 0; k2 < 4; k2++) { float d = i - bp[k2]; f += expf(-d * d / (w * w)); }
+      f = clamp01(f * 1.2f);
+      out[i] = mix(c2, c1, f * f * (3 - 2 * f));
+    }
+  } break;
+
+  case FX_AURORA:
+    for (int i = 0; i < n; i++) {
+      float a = 0.5f + 0.5f * sinf(i * 0.33f + t * sp * 0.45f);
+      float b = 0.5f + 0.5f * sinf(i * 0.17f - t * sp * 0.31f + 1.3f);
+      out[i] = mul(mix(c1, c2, b), 0.2f + 0.8f * a * a);
+    }
+    break;
+
+  case FX_OCEAN:
+    for (int i = 0; i < n; i++) {
+      float w = 0.5f + 0.25f * sinf(i * 0.55f - t * sp * 1.5f) + 0.25f * sinf(i * 0.27f + t * sp * 0.9f);
+      float foam = clamp01((w - 0.78f) * 5);
+      out[i] = mix(mul(c1, 0.25f + 0.75f * w), c2, foam * 0.85f);
+    }
+    break;
+
+  case FX_STORM: {
+    if (L.m[0] == 0) L.m[0] = 1.f + 2.f * frand();
+    if (t >= L.m[0]) {
+      L.m[1] = 1;
+      if (L.m[2] > 0) L.m[2] -= 1; else { L.m[2] = floorf(frand() * 3.f); L.m[4] = frand() * n; }
+      L.m[0] = t + (L.m[2] > 0 ? 0.06f + 0.12f * frand() : (2.f + 5.f * frand()) / sp);
+    }
+    L.m[1] *= expf(-dt / 0.07f);
+    for (int i = 0; i < n; i++) {
+      float cloud = 0.5f + 0.5f * sinf(i * 0.35f + t * 0.7f);
+      float dd = (i - L.m[4]) / (n * 0.45f);
+      float f = L.m[1] * (0.45f + 0.55f * expf(-dd * dd));
+      out[i] = add(mul(c1, 0.12f + 0.16f * cloud), mul(c2, f));
+    }
+  } break;
+
+  case FX_RAIN: {
+    if (frand() < dt * 5 * sp) { int p = spawn(L); if (p >= 0) { L.px[p] = frand() * (n - 1); L.pv[p] = 0; } }
+    for (int i = 0; i < n; i++) out[i] = c2;
+    for (int p = 0; p < MAXP; p++) if (L.pon[p]) {
+      L.pv[p] += dt * sp * 1.2f;
+      if (L.pv[p] >= 1) { L.pon[p] = false; continue; }
+      float a = L.pv[p], r = a * 6, inten = (1 - a) * (1 - a);
+      for (int i = 0; i < n; i++) {
+        float dd = fabsf(i - L.px[p]) - r;
+        out[i] = add(out[i], mul(c1, expf(-dd * dd / 0.9f) * inten));
+      }
+    }
+  } break;
+
+  case FX_SNOW:
+    fadeTrail(L, n, dt, 0.7f);
+    if (frand() < dt * 7 * sp) { int i = rnd() % n; L.trail[i] = maxc(L.trail[i], mul(c1, 0.5f + 0.5f * frand())); }
+    for (int i = 0; i < n; i++) out[i] = add(L.trail[i], c2);
+    break;
+
+  case FX_SUNRISE: {
+    float u = frac(t / (28.f / sp));
+    float lvl = u < 0.75f ? u / 0.75f : (u < 0.9f ? 1.f : 1 - (u - 0.9f) / 0.1f);
+    lvl = lvl * lvl * (3 - 2 * lvl);
+    for (int i = 0; i < n; i++) {
+      float dn = fabsf(i - c) / half;
+      float v = clamp01(lvl * 1.6f - 0.55f * dn);
+      out[i] = v < 0.5f ? mul(c1, v * 2) : mix(c1, c2, (v - 0.5f) * 2);
+    }
+  } break;
+
+  case FX_HEARTBEAT: {
+    float ph = frac(t * sp * 0.85f);
+    float b1 = (ph - 0.06f) / 0.04f, b2 = (ph - 0.24f) / 0.05f;
+    float beat = expf(-b1 * b1) + 0.65f * expf(-b2 * b2);
+    for (int i = 0; i < n; i++) {
+      float dn = fabsf(i - c) / half;
+      out[i] = mul(c1, clamp01(0.04f + beat * (1 - 0.55f * dn)));
+    }
+  } break;
+
+  case FX_XMAS: {
+    RGBf warm = rgb(0xFFC060);
+    for (int i = 0; i < n; i++) {
+      RGBf col = (i % 3 == 0) ? c1 : ((i % 3 == 1) ? c2 : warm);
+      float s = 0.5f + 0.5f * sinf(t * sp * 2.2f + i * 2.399f);
+      out[i] = mul(col, 0.2f + 0.8f * s * s);
+    }
+  } break;
+
+  case FX_HALLOWEEN: {
+    if (t >= L.m[1]) { L.m[0] = 0.6f + 0.4f * frand(); L.m[1] = t + 0.05f + 0.12f * frand(); }
+    L.m[2] += (L.m[0] - L.m[2]) * clamp01(dt * 12);
+    float u = frac(t / (7.f / sp)), pos = u * (n + 12) - 6;
+    for (int i = 0; i < n; i++) {
+      float band = expf(-((i - pos) * (i - pos)) / 9.f);
+      RGBf base = mul(c1, L.m[2] * (0.55f + 0.25f * sinf(i * 0.5f + t * sp * 1.3f)));
+      out[i] = mix(base, mul(c2, 0.9f), clamp01(band));
+    }
+  } break;
+
+  case FX_FIREWORKS: {
+    fadeTrail(L, n, dt, 0.3f);
+    if (t >= L.m[0] && L.m[3] == 0) {
+      int p = spawn(L);
+      if (p >= 0) {
+        float dir = frand() < 0.5f ? 1.f : -1.f;
+        L.px[p] = dir > 0 ? 0 : n - 1; L.pv[p] = dir * (28 + 10 * frand()); L.pk[p] = 0;
+        L.m[1] = n * (0.25f + 0.5f * frand()); L.m[3] = 1;
+      }
+    }
+    for (int p = 0; p < MAXP; p++) if (L.pon[p]) {
+      L.px[p] += L.pv[p] * dt * sp;
+      if (L.pk[p] == 0) {
+        bool hit = L.pv[p] > 0 ? L.px[p] >= L.m[1] : L.px[p] <= L.m[1];
+        if (hit) {
+          float bx = L.px[p];
+          L.pon[p] = false; L.m[3] = 0; L.m[0] = t + (0.7f + 1.6f * frand()) / sp;
+          uint8_t kind = frand() < 0.5f ? 1 : 2;
+          stamp(L, n, bx, 3.f, mix(kind == 1 ? c1 : c2, WHITE, 0.6f));
+          for (int s = 0; s < 9; s++) {
+            int q = spawn(L); if (q < 0) break;
+            L.px[q] = bx; L.pv[q] = (3 + 13 * frand()) * (frand() < 0.5f ? 1 : -1); L.pk[q] = kind;
+          }
+        } else stamp(L, n, L.px[p], 1.0f, mix(c1, WHITE, 0.7f));
+      } else {
+        L.pv[p] *= expf(-dt * 1.6f);
+        if (fabsf(L.pv[p]) < 1.5f) { L.pon[p] = false; continue; }
+        stamp(L, n, L.px[p], 0.9f, L.pk[p] == 1 ? c1 : c2);
+      }
+    }
+    for (int i = 0; i < n; i++) out[i] = L.trail[i];
+  } break;
+
+  case FX_DISCO: {
+    fadeTrail(L, n, dt, 0.15f);
+    if (t >= L.m[0]) {
+      L.m[0] = t + 0.2f / sp;
+      for (int rep = 0; rep < 2; rep++) {
+        int len = 3 + rnd() % 4, st = rnd() % n; RGBf col = hsv(frand(), 1, 1);
+        for (int j = 0; j < len; j++) { int i = st + j; if (i < n) L.trail[i] = col; }
+      }
+    }
+    for (int i = 0; i < n; i++) out[i] = L.trail[i];
+  } break;
+
+  case FX_STROBE: {
+    bool on = frac(t * sp * 6) < 0.12f;
+    for (int i = 0; i < n; i++) out[i] = on ? c1 : c2;
+  } break;
+
+  case FX_TWINKLE:
+    for (int i = 0; i < n; i++) {
+      float h = hash01((uint32_t)(i * 7919 + 13));
+      float s = 0.5f + 0.5f * sinf(t * sp * (1.2f + 2.2f * h) + h * 40);
+      out[i] = mul(h > 0.5f ? c1 : c2, 0.02f + powf(s, 10));
+    }
+    break;
+
+  case FX_COMET: {
+    float pos = frac(t * sp * 0.28f) * (n + 14) - 7;
+    fadeTrail(L, n, dt, 0.22f);
+    stamp(L, n, pos, 1.6f, c1);
+    for (int i = 0; i < n; i++) {
+      float v = fmaxf(fmaxf(L.trail[i].r, L.trail[i].g), L.trail[i].b);
+      out[i] = mul(mix(c2, c1, clamp01(v * 1.3f)), v);
+    }
+    int h = (int)roundf(pos);
+    if (h >= 0 && h < n) out[h] = mix(c1, WHITE, 0.7f);
+  } break;
+
+  case FX_BOUNCE: {
+    float tau = frac(t * sp / 7.f) * 7.f + 0.8f;
+    float D = 1.6f, amp = 1;
+    while (tau >= D && amp > 0.06f) { tau -= D; D *= 0.72f; amp *= 0.52f; }
+    float y = amp > 0.06f ? amp * 4 * (tau / D) * (1 - tau / D) : 0;
+    fadeTrail(L, n, dt, 0.07f);
+    stamp(L, n, y * (n - 1), 1.5f, c1);
+    for (int i = 0; i < n; i++) out[i] = add(L.trail[i], mul(c2, i < 2 ? 0.5f : 0.03f));
+  } break;
+
+  case FX_PACMAN: {
+    float pm = frac(t * sp * 0.11f) * (n + 16) - 6, gh = pm - 7;
+    bool open = sinf(t * sp * 14) > 0;
+    for (int i = 0; i < n; i++) {
+      out[i] = (i % 3 == 1 && i > pm + 1) ? mul(WHITE, 0.3f) : BLACK;
+      if (fabsf(i - pm) < (open ? 1.6f : 0.9f)) out[i] = c1;
+      if (fabsf(i - gh) < 1.4f) out[i] = c2;
+    }
+  } break;
+
+  case FX_NEON: {
+    if (t >= L.m[1]) { L.m[2] = t + 0.25f + 0.4f * frand(); L.m[1] = L.m[2] + (1.5f + 3 * frand()) / sp; }
+    bool flick = t < L.m[2];
+    int step = (int)(t * 18);
+    RGBf core = mix(c1, WHITE, 0.12f);
+    for (int i = 0; i < n; i++) {
+      float v = 1;
+      if (flick) v = hash01((uint32_t)((i / 5) * 131 + step * 977)) < 0.5f ? 1.f : 0.08f;
+      out[i] = add(mul(c2, 0.6f), mul(core, v));
+    }
+  } break;
+
+  case FX_SONAR: {
+    float u = frac(t / (3.2f / sp)), r = u * (half + 3);
+    for (int i = 0; i < n; i++) {
+      float d = fabsf(i - c), dd = d - r;
+      float ring = expf(-dd * dd / 1.3f) * (1 - u);
+      float wake = d < r ? 0.25f * expf(-(r - d) / 3.f) * (1 - u) : 0;
+      float dot = expf(-d * d / 1.5f) * powf(1 - u, 4);
+      out[i] = add(c2, mul(c1, clamp01(ring + wake + dot)));
+    }
+  } break;
+
+  case FX_PLASMA:
+    for (int i = 0; i < n; i++) {
+      float w = 0.5f + 0.25f * sinf(i * 0.31f + t * sp * 0.8f) + 0.25f * sinf(i * 0.17f - t * sp * 0.55f + sinf(t * sp * 0.3f) * 2.f);
+      out[i] = mix(c1, c2, w);
+    }
+    break;
+
+  case FX_METEOR: {
+    fadeTrail(L, n, dt, 0.16f);
+    if (frand() < dt * 1.3f * sp) {
+      int p = spawn(L);
+      if (p >= 0) { float dir = frand() < 0.5f ? 1.f : -1.f; L.pv[p] = dir * (22 + 26 * frand()); L.px[p] = dir > 0 ? -1 : n; }
+    }
+    for (int p = 0; p < MAXP; p++) if (L.pon[p]) {
+      L.px[p] += L.pv[p] * dt * sp;
+      if (L.px[p] < -2 || L.px[p] > n + 1) { L.pon[p] = false; continue; }
+      stamp(L, n, L.px[p], 1.2f, mix(c1, WHITE, 0.4f));
+    }
+    for (int i = 0; i < n; i++) out[i] = add(L.trail[i], mul(c2, 0.03f));
   } break;
 
   default: for (int i = 0; i < n; i++) out[i] = BLACK;

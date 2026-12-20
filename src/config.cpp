@@ -10,7 +10,8 @@ static const char *EFFECT_NAMES[FX_COUNT] = {
   "Progress bar", "Sound reactive",
   "Knight Rider", "Cylon eye", "Flux capacitor", "Lightsaber", "Warp core", "Tractor beam",
   "HAL 9000", "Tron light cycles", "Matrix rain", "Red alert", "Arc reactor", "Hyperspace jump",
-  "Portal", "Teleporter", "Proton pack"
+  "Portal", "Teleporter", "Proton pack",
+  "Ambulance", "Police", "Fire engine", "Hazard lights", "Turn signal", "Tow truck beacon", "Lighthouse", "Candle", "Campfire", "Lava lamp", "Aurora", "Ocean waves", "Thunderstorm", "Rain", "Snowfall", "Sunrise", "Heartbeat", "Christmas lights", "Halloween", "Fireworks", "Disco", "Strobe", "Twinkling stars", "Comet", "Bouncing ball", "Pac-Man", "Neon sign", "Sonar", "Plasma", "Meteor shower"
 };
 static const char *STATE_NAMES[ST_COUNT] = {
   "Offline", "Idle", "Heating", "Printing", "Paused", "Complete", "Error"

@@ -5,7 +5,7 @@ My own firmware for the BIQU PopStatus LED bar (the ESP32-C3 one with 27 LEDs). 
 Not made by or connected to BIQU / BigTreeTech. Their original firmware and case files are here: https://github.com/bigtreetech/PopStatus. None of their code or files are in this repo.
 
 ## What it does
-- 25 effects. The stock ones (solid, breathing, flashing, flowing, marquee, colour cycle, rainbow, progress bar, sound reactive) plus Knight Rider, Cylon, flux capacitor, lightsaber, warp core, tractor beam, HAL 9000, Tron, Matrix rain, red alert, arc reactor, hyperspace jump, portal, teleporter and proton pack.
+- 55 effects. The stock ones (solid, breathing, flashing, flowing, marquee, colour cycle, rainbow, progress bar, sound reactive) plus Knight Rider, Cylon, flux capacitor, lightsaber, warp core, tractor beam, HAL 9000, Tron, Matrix rain, red alert, arc reactor, hyperspace jump, portal, teleporter and proton pack. Then 30 more for everyday use: ambulance, police, fire engine, hazard lights, turn signal, tow truck beacon, lighthouse, candle, campfire, lava lamp, aurora, ocean waves, thunderstorm, rain, snowfall, sunrise, heartbeat, Christmas lights, Halloween, fireworks, disco, strobe, twinkling stars, comet, bouncing ball, Pac-Man, neon sign, sonar, plasma and meteor shower. Strobe and the fast flashing ones (police, hazard lights) can bother people who are sensitive to flashing lights.
 - Each printer state (offline, idle, heating, printing, paused, complete, error) gets its own effect, colours, speed and brightness.
 - "Always on" mode to keep one effect running no matter what the printer is doing.
 - Any effect can react to sound, so it gets brighter and dimmer with the noise in the room.
