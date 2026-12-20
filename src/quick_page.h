@@ -23,7 +23,7 @@ input[type=range]{width:100%;accent-color:#fff;height:34px;margin:6px 0 16px}
 a{color:#888;font-size:13px;display:block;text-align:center;margin-top:22px}
 </style></head><body>
 <input type="range" id="br" min="1" max="100">
-<div class="top"><button id="pw">Light</button><button id="fp">Follow printer</button></div>
+<div class="top"><button id="pw">Light</button><button id="fp">Follow printer</button><button id="r3">Random 3</button></div>
 <div class="grid" id="g"></div>
 <a href="/">All settings</a>
 <script>
@@ -31,7 +31,7 @@ const $=id=>document.getElementById(id);
 const PRE=[['000000','000000'],['FFFFFF','000000'],['FFFFFF','000000'],['FFFFFF','000000'],['0080FF','000000'],['FFFFFF','000000'],['FFFFFF','000000'],['FFFFFF','000000'],
 ['FFFFFF','0040FF'],['FFFFFF','000000'],['FF0000','000000'],['FF0000','000000'],['FFC020','FFFFFF'],['0040FF','000000'],['2080FF','000000'],['40A0FF','000000'],
 ['FF0000','000000'],['00D0FF','FF8000'],['00FF40','000000'],['FF0000','FFFFFF'],['40C0FF','000000'],['FFFFFF','2060FF'],['FF8000','0080FF'],['60A0FF','FFFFFF'],['FF3010','60A0FF'],
-['FF0000','FFFFFF'],['FF0000','0000FF'],['FF0000','FFFFFF'],['FF8000','000000'],['FF8000','000000'],['FF8000','000000'],['FFF0C0','001028'],['FF9020','FFD080'],['FF4000','FFC000'],['FF4020','300040'],['00FF80','A040FF'],['0060FF','FFFFFF'],['2030A0','C0D0FF'],['60A0FF','001030'],['FFFFFF','001030'],['FF2000','FFD060'],['FF0020','000000'],['FF0000','00FF00'],['FF6000','8000FF'],['FF4040','40A0FF'],['FFFFFF','000000'],['FFFFFF','000000'],['FFFFFF','6080FF'],['60C0FF','FF4000'],['FF3000','0040FF'],['FFE000','FF2020'],['FF40C0','100010'],['00FF60','001008'],['FF00A0','0040FF'],['80C0FF','000000']];
+['FF0000','FFFFFF'],['FF0000','0000FF'],['FF0000','FFFFFF'],['FF8000','000000'],['FF8000','000000'],['FF8000','000000'],['FFF0C0','001028'],['FF9020','FFD080'],['FF4000','FFC000'],['FF4020','300040'],['00FF80','A040FF'],['0060FF','FFFFFF'],['2030A0','C0D0FF'],['60A0FF','001030'],['FFFFFF','001030'],['FF2000','FFD060'],['FF0020','000000'],['FF0000','00FF00'],['FF6000','8000FF'],['FF4040','40A0FF'],['FFFFFF','000000'],['FFFFFF','000000'],['FFFFFF','6080FF'],['60C0FF','FF4000'],['FF3000','0040FF'],['FFE000','FF2020'],['FF40C0','100010'],['00FF60','001008'],['FF00A0','0040FF'],['80C0FF','000000'],['FF3000','00A0FF']];
 const post=o=>fetch('/api/config',{method:'POST',body:JSON.stringify(o)});
 let C,E=[];
 function paint(){
@@ -45,14 +45,19 @@ function paint(){
   $('br').value=C.master;
   E.forEach((n,i)=>{if(i==0)return;const b=document.createElement('button');
     b.innerHTML='<i class="dot" style="background:#'+PRE[i][0]+'"></i><span>'+n+'</span>';
-    b.onclick=()=>{const l={effect:i,c1:PRE[i][0],c2:PRE[i][1],speed:50,bright:80};
+    b.onclick=()=>{const l={effect:i,c1:PRE[i][0],c2:PRE[i][1],speed:50,bright:100};
       C.manual=true;C.manualLook=Object.assign({},C.manualLook,l);C.on=true;
-      post({manual:true,on:true,manualLook:l});paint();};
+      post({manual:true,on:true,triple:false,manualLook:l});paint();};
     $('g').appendChild(b);});
   paint();
 })();
 $('pw').onclick=()=>{C.on=!C.on;post({on:C.on});paint();};
 $('fp').onclick=()=>{C.manual=false;post({manual:false});paint();};
+$('r3').onclick=()=>{
+  const ok=[];E.forEach((n,i)=>{if(i>1&&i!=8&&i!=9&&PRE[i])ok.push(i);});
+  const pick=[];while(pick.length<3){const i=ok[Math.floor(Math.random()*ok.length)];if(!pick.includes(i))pick.push(i);}
+  const ls=pick.map(i=>({effect:i,c1:PRE[i][0],c2:PRE[i][1],speed:50,bright:100}));
+  C.manual=true;C.on=true;post({manual:true,on:true,triple:true,tripleLooks:ls});paint();};
 $('br').oninput=()=>fetch('/api/config',{method:'POST',body:JSON.stringify({master:+$('br').value,live:1})});
 $('br').onchange=()=>post({master:+$('br').value});
 </script></body></html>)HTML";

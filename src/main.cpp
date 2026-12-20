@@ -11,6 +11,7 @@
 #include "effects.h"
 #include "web_page.h"
 #include "quick_page.h"
+#include "music_page.h"
 
 static WebServer server(80);
 static FxInputs fxin;
@@ -24,6 +25,12 @@ static bool apMode = false;
 static bool rebootPending = false;
 static uint32_t rebootAt = 0;
 static bool micOk = false;
+static bool demoOn = false;            // demo mode: step through the effects on its own
+static uint8_t demoIdx = 0;
+static uint32_t demoAt = 0, demoMs = 2000;
+static float micBand[3] = {0, 0, 0};    // drums / instruments / cymbals from the microphone (loudness only)
+static float feedBand[3] = {0, 0, 0};   // the same three numbers, sent by the music page
+static uint32_t feedAt = 0;
 
 // ---------------- Microphone (ES8311 over I2C + I2S) ----------------
 static bool es8311Write(uint8_t reg, uint8_t val) {
@@ -101,6 +108,25 @@ static void micUpdate() {
   float gain = 0.0001f + cfg.micGain * 0.00007f;     // sensitivity slider
   float lvl = (rms - floorRms - 6) * gain; if (lvl < 0) lvl = 0; if (lvl > 1) lvl = 1;
   fxin.sound = fxin.sound * 0.6f + lvl * 0.4f;
+
+  // Split the same block into three bands (bass < 250 Hz, mids to 2.5 kHz, highs above) and keep one loudness number for each.
+  static float dc = 0, a1 = 0, a2 = 0, b1 = 0, b2 = 0, fl[3] = {10, 10, 10}, pk[3] = {200, 200, 200};
+  float e[3] = {0, 0, 0};
+  for (int i = 0; i < n; i++) {
+    float x = buf[i]; dc += (x - dc) * 0.002f; x -= dc;
+    a1 += 0.0956f * (x - a1); a2 += 0.0956f * (a1 - a2);
+    b1 += 0.634f * (x - b1);  b2 += 0.634f * (b1 - b2);
+    float bs = a2, md = b2 - a2, hi = x - b2;
+    e[0] += bs * bs; e[1] += md * md; e[2] += hi * hi;
+  }
+  float span = 150.f * 50.f / fmaxf(5.f, (float)cfg.micGain);
+  for (int k = 0; k < 3; k++) {
+    float r = sqrtf(e[k] / n);
+    if (r < fl[k]) fl[k] = r; else fl[k] += (r - fl[k]) * 0.0003f;
+    pk[k] = fmaxf(r, pk[k] * 0.9995f);
+    float l = (r - fl[k]) / fmaxf(pk[k] - fl[k], span); if (l < 0) l = 0; if (l > 1) l = 1;
+    micBand[k] = l > micBand[k] ? micBand[k] * 0.3f + l * 0.7f : micBand[k] * 0.8f + l * 0.2f;
+  }
 }
 
 // ---------------- Printer (Moonraker over HTTP) ----------------
@@ -226,6 +252,14 @@ static void sendJson(const String &s) { server.send(200, "application/json", s);
 static void setupWeb() {
   server.on("/", HTTP_GET, [] { server.send_P(200, "text/html", INDEX_HTML); });
   server.on("/quick", HTTP_GET, [] { server.send_P(200, "text/html", QUICK_HTML); });
+  server.on("/music", HTTP_GET, [] { server.send_P(200, "text/html", MUSIC_HTML); });
+  server.on("/api/bands", HTTP_POST, [] {
+    int v[3];
+    if (sscanf(server.arg("plain").c_str(), "%d,%d,%d", &v[0], &v[1], &v[2]) != 3) { server.send(400, "text/plain", "bad"); return; }
+    for (int k = 0; k < 3; k++) feedBand[k] = constrain(v[k], 0, 255) / 255.f;
+    feedAt = millis();
+    server.send(200, "text/plain", "ok");
+  });
   server.on("/manifest.json", HTTP_GET, [] { server.send_P(200, "application/manifest+json", MANIFEST_JSON); });
   server.on("/icon.svg", HTTP_GET, [] { server.send_P(200, "image/svg+xml", ICON_SVG); });
   server.on("/api/meta", HTTP_GET, [] {
@@ -234,12 +268,29 @@ static void setupWeb() {
     JsonArray s = d["states"].to<JsonArray>(); for (int i = 0; i < ST_COUNT; i++) s.add(stateName(i));
     String o; serializeJson(d, o); sendJson(o);
   });
+  server.on("/api/demo", HTTP_POST, [] {
+    JsonDocument d;
+    if (deserializeJson(d, server.arg("plain"))) { server.send(400, "text/plain", "bad json"); return; }
+    demoOn = d["on"] | false;
+    demoMs = constrain((int)(d["ms"] | 2000), 500, 60000);
+    demoAt = 0;
+    server.send(200, "text/plain", "ok");
+  });
+  server.on("/api/frame", HTTP_GET, [] {
+    uint8_t b[MAX_LEDS * 3]; int n = fxLastFrame(b);
+    String s; s.reserve(n * 6 + 2); char h[8];
+    for (int i = 0; i < n; i++) { snprintf(h, sizeof h, "%02x%02x%02x", b[i * 3], b[i * 3 + 1], b[i * 3 + 2]); s += h; }
+    server.send(200, "text/plain", s);
+  });
   server.on("/api/config", HTTP_GET, [] { sendJson(configToJson()); });
   server.on("/api/config", HTTP_POST, [] {
     String b = server.arg("plain");
     {
       JsonDocument chk;
-      if (!deserializeJson(chk, b) && chk["printerHost"].is<const char *>()) {
+      bool ok = !deserializeJson(chk, b);
+      // choosing any look (effect, mode, printer state, three in one) ends demo mode
+      if (ok && (!chk["manual"].isNull() || !chk["manualLook"].isNull() || !chk["triple"].isNull() || !chk["tripleLooks"].isNull() || !chk["states"].isNull())) demoOn = false;
+      if (ok && chk["printerHost"].is<const char *>()) {
         String h = (const char *)chk["printerHost"];
         if (h.length() && !isPrivateIp(h)) { server.send(400, "text/plain", "local network addresses only"); return; }
       }
@@ -256,6 +307,7 @@ static void setupWeb() {
   server.on("/api/preview", HTTP_POST, [] {
     JsonDocument d;
     if (deserializeJson(d, server.arg("plain"))) { server.send(400, "text/plain", "bad json"); return; }
+    demoOn = false;
     previewLook = cfg.manualLook;
     previewLook.effect = constrain((int)(d["effect"] | 0), 0, FX_COUNT - 1);
     previewLook.c1 = strtoul(d["c1"] | "FFFFFF", nullptr, 16);
@@ -280,7 +332,7 @@ static void setupWeb() {
     JsonDocument d;
     d["state"] = stateName(pstate); d["link"] = printerLink; d["progress"] = fxin.progress;
     d["ip"] = apMode ? WiFi.softAPIP().toString() : WiFi.localIP().toString();
-    d["heap"] = ESP.getFreeHeap(); d["fw"] = FW_VERSION;
+    d["demo"] = demoOn ? effectName(demoIdx) : ""; d["heap"] = ESP.getFreeHeap(); d["fw"] = FW_VERSION;
     String o; serializeJson(d, o); sendJson(o);
   });
   server.on("/api/reboot", HTTP_POST, [] { server.send(200, "text/plain", "ok"); rebootPending = true; rebootAt = millis() + 500; });
@@ -359,8 +411,25 @@ void loop() {
   else if (apMode) chosen = &apLook;
   else if (cfg.manual) chosen = &cfg.manualLook;
   else chosen = &cfg.states[shown];
-  fxSetLook(*chosen);
-  fxin.soundMod = chosen->react && chosen->effect != FX_SOUND;
+  Look demoLook;
+  if (demoOn && !apMode) {
+    if (demoAt == 0 || millis() - demoAt >= demoMs) {
+      do { demoIdx = (demoIdx + 1) % FX_COUNT; }
+      while (demoIdx == FX_OFF || demoIdx == FX_SOLID || demoIdx == FX_PROGRESS || demoIdx == FX_SOUND || demoIdx == FX_BAND);
+      demoAt = millis();
+    }
+    demoLook.effect = demoIdx; demoLook.c1 = effectColor(demoIdx, 0); demoLook.c2 = effectColor(demoIdx, 1);
+    demoLook.speed = 50; demoLook.bright = 100;
+    chosen = &demoLook;
+  }
+  bool trio = !demoOn && !previewActive && !apMode && cfg.manual && cfg.triple;
+  if (trio) fxSetTriple(cfg.tripleLooks); else fxSetLook(*chosen);
+  fxin.soundMod = !trio && chosen->react && chosen->effect != FX_SOUND;
+
+  bool feed = millis() - feedAt < 1500;   // a song is being sent from the music page: use it instead of the microphone
+  fxin.bass = feed ? feedBand[0] : micBand[0];
+  fxin.mid  = feed ? feedBand[1] : micBand[1];
+  fxin.high = feed ? feedBand[2] : micBand[2];
 
   static uint32_t lastFx = 0;
   if (millis() - lastFx >= 16) { lastFx = millis(); fxFrame(fxin); }

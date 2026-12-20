@@ -13,7 +13,7 @@
 #define PIN_I2S_DOUT   7
 #define PIN_I2S_DIN    10
 
-#define FW_VERSION     "1.5"
+#define FW_VERSION     "1.6"
 
 // ---- Effects ----
 enum EffectId : uint8_t {
@@ -24,7 +24,7 @@ enum EffectId : uint8_t {
   FX_AMBULANCE, FX_POLICE, FX_FIRETRUCK, FX_HAZARD, FX_TURN, FX_BEACON, FX_LIGHTHOUSE, FX_CANDLE,
   FX_CAMPFIRE, FX_LAVA, FX_AURORA, FX_OCEAN, FX_STORM, FX_RAIN, FX_SNOW, FX_SUNRISE, FX_HEARTBEAT,
   FX_XMAS, FX_HALLOWEEN, FX_FIREWORKS, FX_DISCO, FX_STROBE, FX_TWINKLE, FX_COMET, FX_BOUNCE,
-  FX_PACMAN, FX_NEON, FX_SONAR, FX_PLASMA, FX_METEOR,
+  FX_PACMAN, FX_NEON, FX_SONAR, FX_PLASMA, FX_METEOR, FX_BAND,
   FX_COUNT
 };
 
@@ -41,6 +41,7 @@ struct Look {
   uint8_t speed;      // 1..100
   uint8_t bright;     // 1..100 (relative to master)
   bool react = false; // brightness follows sound from the microphone
+  uint8_t band = 0;   // three-in-one only: this third follows 1 = bass (drums), 2 = mids (instruments), 3 = highs (cymbals)
 };
 
 struct Config {
@@ -49,11 +50,14 @@ struct Config {
   uint8_t master = 60;          // 1..100
   bool reverse = true;
   uint8_t leds = DEFAULT_LEDS;
+  uint8_t lit = 0;              // only light the first N LEDs, the rest stay off (0 = all of them)
   uint8_t order = 0;            // 0=GRB 1=RGB 2=BRG 3=RBG 4=GBR 5=BGR
   uint16_t powerLimitMa = 550;  // keeps total draw near the stock 3 W
   bool manual = false;          // true = always show `manualLook`
   Look manualLook;
   Look states[ST_COUNT];
+  bool triple = false;          // "three in one": the bar is split in three and each third shows its own look (only while Always on)
+  Look tripleLooks[3];
   uint16_t completeHoldS = 120; // show "complete" this long, then idle
   uint8_t micGain = 50;         // 1..100 microphone sensitivity
   // network
@@ -76,4 +80,5 @@ bool configFromJson(const String &json);
 bool isPrivateIp(const String &s);
 
 const char *effectName(uint8_t id);
+uint32_t effectColor(uint8_t id, int which);   // a good starting colour 1 / 2 for each effect
 const char *stateName(uint8_t id);

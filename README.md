@@ -5,11 +5,15 @@ My own firmware for the BIQU PopStatus LED bar (the ESP32-C3 one with 27 LEDs). 
 Not made by or connected to BIQU / BigTreeTech. Their original firmware and case files are here: https://github.com/bigtreetech/PopStatus. None of their code or files are in this repo.
 
 ## What it does
-- 55 effects. The stock ones (solid, breathing, flashing, flowing, marquee, colour cycle, rainbow, progress bar, sound reactive) plus Knight Rider, Cylon, flux capacitor, lightsaber, warp core, tractor beam, HAL 9000, Tron, Matrix rain, red alert, arc reactor, hyperspace jump, portal, teleporter and proton pack. Then 30 more for everyday use: ambulance, police, fire engine, hazard lights, turn signal, tow truck beacon, lighthouse, candle, campfire, lava lamp, aurora, ocean waves, thunderstorm, rain, snowfall, sunrise, heartbeat, Christmas lights, Halloween, fireworks, disco, strobe, twinkling stars, comet, bouncing ball, Pac-Man, neon sign, sonar, plasma and meteor shower. Strobe and the fast flashing ones (police, hazard lights) can bother people who are sensitive to flashing lights.
+- 56 effects. The stock ones (solid, breathing, flashing, flowing, marquee, colour cycle, rainbow, progress bar, sound reactive) plus Knight Rider, Cylon, flux capacitor, lightsaber, warp core, tractor beam, HAL 9000, Tron, Matrix rain, red alert, arc reactor, hyperspace jump, portal, teleporter and proton pack. Then 30 more for everyday use: ambulance, police, fire engine, hazard lights, turn signal, tow truck beacon, lighthouse, candle, campfire, lava lamp, aurora, ocean waves, thunderstorm, rain, snowfall, sunrise, heartbeat, Christmas lights, Halloween, fireworks, disco, strobe, twinkling stars, comet, bouncing ball, Pac-Man, neon sign, sonar, plasma and meteor shower, plus Live band. Strobe and the fast flashing ones (police, hazard lights) can bother people who are sensitive to flashing lights.
+- Live band: the left of the bar follows the drums, the middle follows the other instruments and the right follows the cymbals. It listens through the microphone, or you can open `/music` on your PC or phone, pick an mp3 and it follows the song instead. The browser plays and analyses the song and only sends three loudness numbers to the bar; the song never goes to the PopStatus.
 - Each printer state (offline, idle, heating, printing, paused, complete, error) gets its own effect, colours, speed and brightness.
 - "Always on" mode to keep one effect running no matter what the printer is doing.
+- Three in one: the bar splits into three parts and each part runs its own effect. Pick them yourself or press Random 3. Each part can also follow the bass, mids or highs of the music.
+- Demo mode steps through every effect on its own, one every 2 seconds.
+- A setting to only light the first N LEDs and leave the rest off.
 - Any effect can react to sound, so it gets brighter and dimmer with the noise in the room.
-- Settings page at `http://popstatus.local`, a simple one-tap page for your phone at `/quick`, and a button to find printers on your network.
+- Settings page at `http://popstatus.local` with a live view of the bar at the top, effects as tiles and changes applied as you make them, a simple one-tap page for your phone at `/quick`, and a button to find printers on your network.
 - You can upload new firmware from the settings page.
 
 ## Microphone: local only

@@ -26,6 +26,17 @@ static RGBf hsv(float h, float s, float v) {
                case 3: return { p, q, v }; case 4: return { t, p, v }; default: return { v, p, q }; }
 }
 
+static void toHsv(RGBf c, float &h, float &s, float &v) {
+  float mx = fmaxf(c.r, fmaxf(c.g, c.b)), mn = fminf(c.r, fminf(c.g, c.b)), d = mx - mn;
+  v = mx; s = mx > 0 ? d / mx : 0; h = 0;
+  if (d > 0) {
+    if (mx == c.r) h = fmodf((c.g - c.b) / d, 6.f);
+    else if (mx == c.g) h = (c.b - c.r) / d + 2;
+    else h = (c.r - c.g) / d + 4;
+    h /= 6; if (h < 0) h += 1;
+  }
+}
+
 #define MAXP 12
 struct Layer {
   Look look;
@@ -33,12 +44,12 @@ struct Layer {
   uint32_t t0 = 0;
   RGBf trail[MAX_LEDS];
   float px[MAXP], pv[MAXP]; uint8_t pk[MAXP]; bool pon[MAXP];
-  float m[6];
+  float m[10];
   void reset(const Look &l, uint32_t now) {
     look = l; active = true; t0 = now;
     for (int i = 0; i < MAX_LEDS; i++) trail[i] = BLACK;
     for (int i = 0; i < MAXP; i++) pon[i] = false;
-    for (int i = 0; i < 6; i++) m[i] = 0;
+    for (int i = 0; i < 10; i++) m[i] = 0;
   }
 };
 
@@ -449,18 +460,79 @@ static void render(Layer &L, int n, float dt, const FxInputs &in, RGBf *out, flo
     break;
 
   case FX_STORM: {
+    // Two kinds of strike, picked at random with long random gaps between them:
+    //  - fork lightning: a bolt at a random spot runs out both ways in jagged runs with side branches, then re-strikes 0-2 times
+    //  - a full bolt: cracks across the bar from one end, the whole bar strobes once or twice, then it snaps back along the same path
     if (L.m[0] == 0) L.m[0] = 1.f + 2.f * frand();
-    if (t >= L.m[0]) {
-      L.m[1] = 1;
-      if (L.m[2] > 0) L.m[2] -= 1; else { L.m[2] = floorf(frand() * 3.f); L.m[4] = frand() * n; }
-      L.m[0] = t + (L.m[2] > 0 ? 0.06f + 0.12f * frand() : (2.f + 5.f * frand()) / sp);
+    int ph = (int)L.m[2];
+    float since = t - L.m[1];
+    float D1 = 0.16f / sp, SB = 0.12f / sp, D3 = 0.12f / sp, D2 = L.m[4] * SB;
+    if (ph == 0) fadeTrail(L, n, dt, 0.06f);
+    if (ph == 0 && t >= L.m[0]) {
+      if (L.m[6] <= 0 && frand() < 0.5f) {              // full bolt across the bar
+        ph = 1; L.m[1] = t; since = 0;
+        L.m[3] = frand() < 0.5f ? 1.f : -1.f;
+        L.m[4] = 1.f + (float)(rnd() % 2); D2 = L.m[4] * SB;
+        for (int i = 0; i < n; i++) L.trail[i].r = frand() < 0.15f ? 0.12f : 0.55f + 0.45f * frand();
+        for (int f = 0; f < 3; f++) {                    // forks: short bright flares with dark gaps beside them
+          int fp = rnd() % n;
+          for (int j = -2; j <= 2; j++) { int i = fp + j; if (i >= 0 && i < n) L.trail[i].r = (j == 0) ? 1.f : (abs(j) == 1 ? 0.9f : 0.08f); }
+        }
+      } else {                                          // fork lightning
+        L.m[8] = 1;
+        bool fresh = L.m[6] <= 0;
+        if (!fresh) L.m[6] -= 1; else { L.m[6] = floorf(frand() * 3.f); L.m[7] = 2 + frand() * (n - 4); }
+        L.m[0] = t + (L.m[6] > 0 ? 0.06f + 0.12f * frand() : (2.f + 5.f * frand()) / sp);
+        int tips = fresh ? 3 + (int)(rnd() % 3) : 2;
+        for (int k2 = 0; k2 < tips; k2++) {
+          int p = spawn(L); if (p < 0) break;
+          L.px[p] = L.m[7] + (frand() - 0.5f) * 2; L.pv[p] = (frand() < 0.5f ? -1 : 1) * (80 + 140 * frand()); L.pk[p] = 5 + rnd() % 14;
+        }
+        stamp(L, n, L.m[7], 1.2f, mix(c2, WHITE, 0.8f));
+      }
     }
-    L.m[1] *= expf(-dt / 0.07f);
+    if (ph == 1 && since >= D1) { ph = 2; L.m[1] = t; since = 0; }
+    if (ph == 2 && since >= D2) { ph = 3; L.m[1] = t; since = 0; }
+    if (ph == 3 && since >= D3) {
+      ph = 0; L.m[0] = t + (2.f + 5.f * frand()) / sp;
+      for (int i = 0; i < n; i++) L.trail[i] = BLACK;
+    }
+    L.m[2] = (float)ph;
+    L.m[8] *= expf(-dt / 0.08f);
+    RGBf bolt = mix(c2, WHITE, 0.7f), sky = mix(c2, WHITE, 0.4f), core = bolt;
+    // fork branches grow along the bar
+    for (int p = 0; p < MAXP; p++) if (L.pon[p]) {
+      float old = L.px[p]; L.px[p] += L.pv[p] * dt;
+      int a = (int)floorf(old), b = (int)floorf(L.px[p]), dn = L.pv[p] > 0 ? 1 : -1;
+      for (int i = a + dn; dn > 0 ? i <= b : i >= b; i += dn) {
+        if (i < 0 || i >= n || L.pk[p] == 0) { L.pk[p] = 0; break; }
+        if (frand() > 0.15f) L.trail[i] = maxc(L.trail[i], mul(core, 0.55f + 0.45f * frand()));
+        L.pk[p]--;
+        if (frand() < 0.12f) {
+          int q = spawn(L);
+          if (q >= 0) { L.px[q] = i + (frand() < 0.5f ? -2 : 2); L.pv[q] = (frand() < 0.5f ? -1 : 1) * (70 + 120 * frand()); L.pk[q] = L.pk[p] / 2 + 1; }
+        }
+      }
+      if (L.pk[p] == 0) L.pon[p] = false;
+    }
+    bool flash = ph == 2 && fmodf(since, SB) < SB * 0.45f;
     for (int i = 0; i < n; i++) {
       float cloud = 0.5f + 0.5f * sinf(i * 0.35f + t * 0.7f);
-      float dd = (i - L.m[4]) / (n * 0.45f);
-      float f = L.m[1] * (0.45f + 0.55f * expf(-dd * dd));
-      out[i] = add(mul(c1, 0.12f + 0.16f * cloud), mul(c2, f));
+      RGBf o = mul(c1, 0.12f + 0.16f * cloud);
+      int q = L.m[3] > 0 ? i : n - 1 - i;
+      float pr = L.trail[i].r;
+      if (ph == 0) {
+        o = add(add(o, mul(c2, L.m[8] * 0.22f)), L.trail[i]);
+      } else if (ph == 1) {
+        float head = since / D1 * n;
+        if (q <= head) o = add(o, mul(q > head - 2 ? WHITE : bolt, pr));
+        o = add(o, mul(sky, 0.08f));
+      } else if (ph == 2) {
+        o = add(o, flash ? add(mul(sky, 0.75f), mul(bolt, pr * 0.25f)) : mul(bolt, pr * 0.3f));
+      } else {
+        if (q < (1 - since / D3) * n) o = add(o, mul(bolt, pr * 0.6f));
+      }
+      out[i] = o;
     }
   } break;
 
@@ -485,13 +557,20 @@ static void render(Layer &L, int n, float dt, const FxInputs &in, RGBf *out, flo
     break;
 
   case FX_SUNRISE: {
-    float u = frac(t / (28.f / sp));
-    float lvl = u < 0.75f ? u / 0.75f : (u < 0.9f ? 1.f : 1 - (u - 0.9f) / 0.1f);
+    // dark -> red -> yellow as the sun comes up, then the sky turns light blue (edges first, the sun last), then it fades out
+    float u = frac(t / (30.f / sp));
+    float lvl = clamp01(u / 0.5f);
     lvl = lvl * lvl * (3 - 2 * lvl);
+    float sk = clamp01((u - 0.5f) / 0.28f);
+    float fade = u < 0.93f ? 1.f : 1 - (u - 0.93f) / 0.07f;
+    RGBf sky = rgb(0x70C0FF);
     for (int i = 0; i < n; i++) {
       float dn = fabsf(i - c) / half;
       float v = clamp01(lvl * 1.6f - 0.55f * dn);
-      out[i] = v < 0.5f ? mul(c1, v * 2) : mix(c1, c2, (v - 0.5f) * 2);
+      RGBf col = v < 0.5f ? mul(c1, v * 2) : mix(c1, c2, (v - 0.5f) * 2);
+      float bl = clamp01(sk * 1.7f - 0.7f * (1 - dn));
+      bl = bl * bl * (3 - 2 * bl);
+      out[i] = mul(mix(col, mul(sky, 0.85f), bl), fade);
     }
   } break;
 
@@ -659,6 +738,39 @@ static void render(Layer &L, int n, float dt, const FxInputs &in, RGBf *out, flo
     for (int i = 0; i < n; i++) out[i] = add(L.trail[i], mul(c2, 0.03f));
   } break;
 
+  case FX_BAND: {
+    // One bar, three players: drums on the left, other instruments in the middle, cymbals on the right.
+    // The colours blend from c1 to c2 across the bar (the middle gets the colour halfway between) so it reads as one light.
+    L.m[0] = fmaxf(in.bass, L.m[0] * expf(-dt / 0.16f));
+    L.m[1] = fmaxf(in.mid, L.m[1] * expf(-dt / 0.16f));
+    L.m[2] = fmaxf(in.high, L.m[2] * expf(-dt / 0.09f));
+    L.m[3] += (in.bass - L.m[3]) * clamp01(dt * 2.5f);                       // slow average of the bass
+    if (in.bass > L.m[3] * 1.3f + 0.1f && t - L.m[5] > 0.14f) { L.m[4] = 1; L.m[5] = t; }   // a kick
+    L.m[4] *= expf(-dt / 0.14f);
+    float h1, s1, v1, h2, s2, v2;
+    toHsv(c1, h1, s1, v1); toHsv(c2, h2, s2, v2);
+    float dh = h2 - h1; if (dh > 0.5f) dh -= 1; if (dh < -0.5f) dh += 1;
+    RGBf cm = hsv(h1 + dh * 0.5f, (s1 + s2) * 0.5f, 1);
+    fadeTrail(L, n, dt, 0.07f);
+    for (int r = 0; r < 2; r++)
+      if (frand() < dt * 35 * L.m[2]) {
+        int lo = (int)(n * 0.55f), i = lo + rnd() % (n - lo);
+        L.trail[i] = maxc(L.trail[i], mix(c2, WHITE, 0.5f));
+      }
+    float wm = 0.12f + 0.14f * L.m[1];
+    for (int i = 0; i < n; i++) {
+      float x = (float)i / (n - 1);
+      RGBf col = x < 0.5f ? mix(c1, cm, x * 2) : mix(cm, c2, (x - 0.5f) * 2);
+      float len = 0.12f + L.m[0] * 0.4f;
+      float vb = clamp01((len - x) * 8) * (0.3f + 0.7f * L.m[0]) + L.m[4] * expf(-x * 3) * 0.6f;
+      float dm = (x - 0.5f) / wm;
+      float vm = expf(-dm * dm) * (0.12f + 0.88f * L.m[1]) * (0.85f + 0.15f * sinf(i * 0.9f - t * 4));
+      float dH = (1 - x) / 0.2f;
+      float vh = expf(-dH * dH) * L.m[2] * 0.35f;
+      out[i] = add(mul(col, clamp01(0.035f + vb + vm + vh)), L.trail[i]);
+    }
+  } break;
+
   default: for (int i = 0; i < n; i++) out[i] = BLACK;
   }
 }
@@ -672,11 +784,21 @@ void fxBegin() {
   cur.reset(off, millis());
 }
 
+static bool tripleOn = false;
+static Layer zl[3];
+
+void fxSetTriple(const Look *lk) {
+  uint32_t now = millis();
+  if (!tripleOn) { tripleOn = true; prev.active = false; for (int k = 0; k < 3; k++) zl[k].reset(lk[k], now); return; }
+  for (int k = 0; k < 3; k++) { if (zl[k].look.effect != lk[k].effect) zl[k].reset(lk[k], now); else zl[k].look = lk[k]; }
+}
+
 static bool sameLook(const Look &a, const Look &b) {
   return a.effect == b.effect && a.c1 == b.c1 && a.c2 == b.c2 && a.speed == b.speed && a.bright == b.bright;
 }
 
 void fxSetLook(const Look &look) {
+  if (tripleOn) { tripleOn = false; prev.active = false; cur.reset(look, millis()); return; }
   if (cur.active && sameLook(cur.look, look)) return;
   uint32_t now = millis();
   if (cur.active && cur.look.effect == look.effect) {   // only colour/speed/brightness changed: no restart
@@ -689,6 +811,10 @@ void fxSetLook(const Look &look) {
   cur.reset(look, now + (saberRetract ? 450 : 0));
 }
 
+static uint8_t shownPx[MAX_LEDS][3];
+static int shownN = 0;
+int fxLastFrame(uint8_t *dst) { int n = shownN; memcpy(dst, shownPx, n * 3); return n; }
+
 void fxFrame(const FxInputs &in) {
   uint32_t now = millis();
   float dt = lastFrame ? (now - lastFrame) / 1000.f : 0.016f;
@@ -696,24 +822,48 @@ void fxFrame(const FxInputs &in) {
   lastFrame = now;
   int n = cfg.leds;
 
-  float tr = (now - transStart) / 1000.f;
-  bool inTrans = prev.active && (saberRetract ? tr < 0.45f : tr < 0.35f);
-
-  if (inTrans && saberRetract) {
-    render(prev, n, dt, in, outA, tr / 0.45f);
-    float k = prev.look.bright / 100.f;
-    for (int i = 0; i < n; i++) outA[i] = mul(outA[i], k);
+  if (tripleOn && n >= 3) {
+    static float smT = 0;
+    smT += (clamp01(in.sound) - smT) * clamp01(dt * 12);
+    int z = n / 3, off[4] = { 0, z, 2 * z, n };
+    static float sb[3] = { 0, 0, 0 };
+    float bl[3] = { in.bass, in.mid, in.high };
+    for (int k = 0; k < 3; k++) {
+      int zn = off[k + 1] - off[k];
+      int bd = zl[k].look.band;
+      FxInputs zin = in;
+      float lvl = smT;
+      if (bd > 0) {   // this third follows one band of the music: it gets that level as its "sound"
+        sb[bd - 1] += (bl[bd - 1] - sb[bd - 1]) * clamp01(dt * (bl[bd - 1] > sb[bd - 1] ? 30.f : 10.f));
+        lvl = sb[bd - 1]; zin.sound = lvl;
+      }
+      render(zl[k], zn, dt, zin, outA + off[k], -1);
+      float kb = zl[k].look.bright / 100.f * ((zl[k].look.react || bd > 0) ? 0.2f + 0.8f * lvl : 1.f);
+      for (int i = off[k]; i < off[k + 1]; i++) outA[i] = mul(outA[i], kb);
+    }
   } else {
-    if ((int32_t)(now - cur.t0) < 0) cur.t0 = now;
-    render(cur, n, dt, in, outA, -1);
-    float k = cur.look.bright / 100.f;
-    for (int i = 0; i < n; i++) outA[i] = mul(outA[i], k);
-    if (inTrans) {
-      render(prev, n, dt, in, outB, -1);
-      float a = tr / 0.35f, kb = prev.look.bright / 100.f;
-      for (int i = 0; i < n; i++) outA[i] = mix(mul(outB[i], kb), outA[i], a);
-    } else prev.active = false;
+    float tr = (now - transStart) / 1000.f;
+    bool inTrans = prev.active && (saberRetract ? tr < 0.45f : tr < 0.35f);
+
+    if (inTrans && saberRetract) {
+      render(prev, n, dt, in, outA, tr / 0.45f);
+      float k = prev.look.bright / 100.f;
+      for (int i = 0; i < n; i++) outA[i] = mul(outA[i], k);
+    } else {
+      if ((int32_t)(now - cur.t0) < 0) cur.t0 = now;
+      render(cur, n, dt, in, outA, -1);
+      float k = cur.look.bright / 100.f;
+      for (int i = 0; i < n; i++) outA[i] = mul(outA[i], k);
+      if (inTrans) {
+        render(prev, n, dt, in, outB, -1);
+        float a = tr / 0.35f, kb = prev.look.bright / 100.f;
+        for (int i = 0; i < n; i++) outA[i] = mix(mul(outB[i], kb), outA[i], a);
+      } else prev.active = false;
+    }
+
   }
+
+  if (cfg.lit > 0 && cfg.lit < n) for (int i = cfg.lit; i < n; i++) outA[i] = BLACK;   // only the first N LEDs are used
 
   if (in.soundMod) {
     static float sm = 0;
@@ -752,7 +902,9 @@ void fxFrame(const FxInputs &in) {
       default: o[0] = b; o[1] = g; o[2] = r; break;  // BGR
     }
     int idx = cfg.reverse ? n - 1 - i : i;
+    shownPx[idx][0] = px[i][0] * scale; shownPx[idx][1] = px[i][1] * scale; shownPx[idx][2] = px[i][2] * scale;
     strip.setPixelColor(idx, o[0], o[1], o[2]);
   }
+  shownN = n;
   strip.show();
 }

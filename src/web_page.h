@@ -1,186 +1,236 @@
 #pragma once
 #include <Arduino.h>
 
-// BTT-style layout (tabs, collapsible cards), flat black and white styling.
+// Settings page: live view of the bar on top, effects as tiles, flat black and white.
 static const char INDEX_HTML[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PopStatus</title>
 <style>
-:root{--bg:#000;--primary:#fff;--card:#000;--text:#fff}
 *{box-sizing:border-box}
-body{margin:0;background:#000;color:#fff;font-family:system-ui,Arial,sans-serif}
-.title{border-bottom:1px solid #fff;padding:14px 14px 10px;text-align:center}
-.title h1{margin:0;font-size:26px;font-weight:600;color:#fff}
-.title div{font-size:12px;color:#aaa;margin-top:2px}
-.pbar{height:3px;background:#222}.pbar i{display:block;height:100%;background:#fff;width:0}
-#status{text-align:center;color:#aaa;font-size:13px;padding-top:8px}
-.page{display:none;width:90%;max-width:620px;margin:0 auto;padding:24px 0 150px;flex-direction:column;gap:20px}
+body{margin:0;background:#000;color:#fff;font-family:system-ui,Arial,sans-serif;padding-bottom:84px}
+#top{position:sticky;top:0;z-index:5;background:#000;width:92%;max-width:640px;margin:0 auto;border:1px solid #fff;border-top:0;padding:8px 10px 6px}
+.hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.hdr b{font-size:15px;font-weight:600}
+.hdr span{color:#999;font-size:12px;flex:1;text-align:right;padding-right:12px}
+#bar{display:flex;gap:2px;height:22px;margin-bottom:4px}
+#bar i{flex:1;background:#111;border:1px solid #333}
+.page{display:none;width:92%;max-width:640px;margin:0 auto;padding:18px 0;flex-direction:column;gap:16px}
 .page.active{display:flex}
-.page>h2{margin:0;text-align:center;color:#fff;font-size:20px;font-weight:600}
-.panel{background:#000;border:1px solid #fff;padding:14px}
-.panel>.hd{display:flex;justify-content:space-between;align-items:center;cursor:pointer}
-.panel>.hd span{font-size:1.05rem;font-weight:600;color:#fff}
-.panel>.hd b{color:#fff;font-size:18px}
-.panel .bd{display:flex;flex-direction:column;gap:1.1rem;margin-top:1.1rem}
-.panel.shut .bd{display:none}
-.item{display:flex;flex-direction:column;gap:.5rem}
-.item>label,.lab{font-size:.9rem;color:#ccc;display:flex;justify-content:space-between}
-.pair{display:flex;gap:12px}.pair .item{flex:1}
-input[type=text],input[type=number],input[type=password],select{width:100%;height:44px;padding:8px 12px;font-size:1rem;background:#000;border:1px solid #fff;border-radius:0;color:#fff}
-select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#fff 50%),linear-gradient(135deg,#fff 50%,transparent 50%);background-position:calc(100% - 20px) 19px,calc(100% - 14px) 19px;background-size:6px 6px;background-repeat:no-repeat}
-input:focus,select:focus{outline:none;border-color:#fff;background-color:#111}
-input[type=color]{width:100%;height:44px;padding:3px;background:#000;border:1px solid #fff;border-radius:0}
-input[type=range]{width:100%;accent-color:#fff;height:28px}
-.btn{width:100%;padding:12px 0;border:1px solid #fff;border-radius:0;background:#000;color:#fff;font-size:1rem;cursor:pointer}
+.seg{display:flex;border:1px solid #fff}
+.seg button{flex:1;height:46px;background:#000;color:#fff;border:0;border-right:1px solid #fff;font-size:14px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#fff;color:#000}
+.btn{display:block;width:100%;padding:13px 0;border:1px solid #fff;background:#000;color:#fff;font-size:1rem;text-align:center;text-decoration:none;cursor:pointer;border-radius:0}
 .btn:active{background:#fff;color:#000}
-.btn.grey{background:#000}
-.sw{position:relative;width:60px;height:32px;display:inline-block}
+h3{margin:18px 0 8px;font-size:13px;font-weight:600;color:#aaa}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.tile{display:flex;align-items:center;gap:6px;min-height:46px;padding:6px 8px;background:#000;color:#fff;border:1px solid #fff;font-size:13px;text-align:left;cursor:pointer;border-radius:0}
+.tile i{width:12px;height:12px;flex:none;border:1px solid #555}
+.tile.sel{background:#fff;color:#000}
+.tune{margin-top:20px;display:flex;flex-direction:column;gap:16px;border-top:1px solid #fff;padding-top:16px}
+.item{display:flex;flex-direction:column;gap:8px}
+.item>label{font-size:14px;color:#ccc}
+.pair{display:flex;gap:12px}.pair .item{flex:1}
+input[type=color]{width:100%;height:44px;padding:3px;background:#000;border:1px solid #fff;border-radius:0}
+input[type=range]{width:100%;accent-color:#fff;height:22px;margin:0}
+input[type=text],input[type=number],input[type=password],select{width:100%;height:44px;padding:8px 12px;font-size:1rem;background:#000;border:1px solid #fff;border-radius:0;color:#fff}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:15px}
+.sw{position:relative;width:46px;height:24px;display:inline-block;flex:none}
 .sw input{display:none}
 .sw i{position:absolute;inset:0;background:#000;border:1px solid #fff;cursor:pointer}
-.sw i:before{content:"";position:absolute;width:22px;height:22px;left:4px;top:4px;background:#fff}
+.sw i:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff}
 .sw input:checked+i{background:#fff}
-.sw input:checked+i:before{transform:translateX(28px);background:#000}
-.row{display:flex;justify-content:space-between;align-items:center}
+.sw input:checked+i:before{transform:translateX(22px);background:#000}
+.line{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;background:#000;color:#fff;border:1px solid #fff;font-size:15px;text-align:left;cursor:pointer;border-radius:0;margin-bottom:8px}
+.line i{width:16px;height:16px;flex:none;border:1px solid #555}
+.line span{flex:1}.line em{font-style:normal;color:#999;font-size:13px}
+.zone .body{display:none;border:1px solid #fff;border-top:0;padding:12px;margin:-8px 0 8px}
+.zone.open .body{display:block}
+.sheet{position:fixed;inset:0;background:#000;z-index:20;overflow:auto;padding:16px 4%}
+.sheet[hidden]{display:none}
+.sheetbox{max-width:640px;margin:0 auto}
+.sheetbox .row{margin-bottom:6px}.sheetbox .row .btn{width:auto;padding:10px 22px}
+.sec{border:1px solid #fff;padding:14px;display:flex;flex-direction:column;gap:14px}
+.sec>b{font-size:15px}
+nav{position:fixed;bottom:0;left:0;width:100%;background:#000;border-top:1px solid #fff;display:flex}
+nav button{flex:1;height:60px;background:#000;color:#888;border:0;font-size:15px;cursor:pointer}
+nav button.on{background:#fff;color:#000}
+#toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);background:#fff;color:#000;padding:8px 18px;font-size:14px;display:none;z-index:30}
 .small{color:#999;font-size:12px}
-nav{position:fixed;bottom:0;left:0;width:100%;background:#000;border-top:1px solid #fff;display:flex;justify-content:space-around;padding:8px 0 10px}
-nav button{border:none;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;color:#888;font-size:12px;gap:4px}
-nav button div{width:48px;height:48px;display:flex;justify-content:center;align-items:center;border:1px solid #888;font-size:22px}
-nav button.active{color:#fff}
-nav button.active div{background:#fff;color:#000;border-color:#fff}
-.savebar{position:fixed;bottom:86px;left:0;width:100%;display:flex;justify-content:center;gap:10px;pointer-events:none}
-.savebar button{pointer-events:auto;width:60%;max-width:300px;background:rgba(0,0,0,.85)}
-.savebar #save{background:rgba(192,46,47,.92);border-color:#C02E2F}
 </style></head><body>
-<div class="title"><h1>PopStatus</h1><div id="ver"></div></div>
-<div class="pbar"><i id="pbar"></i></div>
-<div id="status">Loading...</div>
-
-<div class="page active" id="p_light"><h2>Lights</h2>
-  <div class="panel"><div class="bd" style="margin:0">
-    <div class="row"><span>Light on</span><label class="sw"><input type="checkbox" id="onoff"><i></i></label></div>
-    <div class="item"><label>Brightness</label><input type="range" id="master" min="1" max="100"></div>
-    <div class="item"><label>Direction</label><select id="reverse"><option value="0">Normal</option><option value="1">Reversed</option></select></div>
-    <div class="row"><span>Always on</span><label class="sw"><input type="checkbox" id="manual"><i></i></label></div>
-  </div></div>
-  <div class="panel" id="manualCard"><div class="hd"><span>Always on effect</span><b>&#9662;</b></div><div class="bd">
-    <div id="manualBox" style="display:flex;flex-direction:column;gap:1.1rem"></div>
-    <button class="btn" id="setAlways">Set as always on</button>
-  </div></div>
-  <h2 style="font-size:18px;margin-top:6px">Printer status</h2>
-  <div class="small" style="text-align:center;margin-top:-14px" id="stNote"></div>
-  <div id="stateCards" style="display:flex;flex-direction:column;gap:24px"></div>
+<div id="top">
+  <div class="hdr"><b>PopStatus</b><span id="info"></span><label class="sw"><input type="checkbox" id="onoff"><i></i></label></div>
+  <div id="bar"></div>
+  <input type="range" id="master" min="1" max="100">
 </div>
 
-<div class="page" id="p_printer"><h2>Printer</h2>
-  <div class="panel"><div class="bd" style="margin:0">
+<div class="page active" id="p_light">
+  <button class="btn" id="demo">Demo</button>
+  <div class="seg" id="mode"><button data-m="follow">Follow printer</button><button data-m="one">One effect</button><button data-m="three">Three in one</button></div>
+  <div id="m_follow"><div id="stateRows"></div></div>
+  <div id="m_one"></div>
+  <div id="m_three"><button class="btn" id="rand3" style="margin-bottom:12px">Random 3</button><div id="zones"></div></div>
+  <a class="btn" href="/music">React to a song</a>
+</div>
+
+<div class="page" id="p_setup">
+  <div class="sec"><b>Printer</b>
     <button class="btn" id="scan">Find printers</button>
     <div id="found" style="display:flex;flex-direction:column;gap:10px"></div>
-  </div></div>
-  <div class="panel"><div class="bd" style="margin:0">
     <div class="item"><label>Printer IP</label><input type="text" id="printerHost" placeholder="192.168.x.x"></div>
     <div class="item"><label>Port</label><input type="number" id="printerPort"></div>
     <div class="item"><label>Show complete for (seconds)</label><input type="number" id="hold"></div>
-    <div class="item"><label>Sound sensitivity</label><input type="range" id="mic" min="1" max="100"></div>
-  </div></div>
-</div>
-
-<div class="page" id="p_wifi"><h2>Wi-Fi</h2>
-  <div class="panel"><div class="bd" style="margin:0">
+  </div>
+  <div class="sec"><b>Sound</b>
+    <div class="item"><label>Microphone sensitivity</label><input type="range" id="mic" min="1" max="100"></div>
+  </div>
+  <div class="sec"><b>Wi-Fi</b>
     <div class="item"><label>Network</label><input type="text" id="ssid"></div>
     <div class="item"><label>Password</label><input type="password" id="pass" placeholder="leave empty to keep"></div>
-    <div class="item"><label>Device name</label><input type="text" id="host"><span class="small">Reach it at name.local</span></div>
-  </div></div>
-</div>
-
-<div class="page" id="p_sys"><h2>Device</h2>
-  <div class="panel"><div class="bd" style="margin:0">
+    <div class="item"><label>Device name</label><input type="text" id="host"></div>
+  </div>
+  <div class="sec"><b>Lights</b>
+    <div class="item"><label>Direction</label><select id="reverse"><option value="0">Normal</option><option value="1">Reversed</option></select></div>
     <div class="item"><label>LED count</label><input type="number" id="leds" min="1" max="60"></div>
+    <div class="item"><label>Only light the first (0 = all)</label><input type="number" id="lit" min="0" max="60"></div>
     <div class="item"><label>Colour order</label><select id="order"><option value="0">GRB</option><option value="1">RGB</option><option value="2">BRG</option><option value="3">RBG</option><option value="4">GBR</option><option value="5">BGR</option></select></div>
     <div class="item"><label>Power limit (mA)</label><input type="number" id="power" min="100" max="2000"></div>
-  </div></div>
-  <div class="panel"><div class="bd" style="margin:0">
+  </div>
+  <button class="btn" id="save">Save</button>
+  <div class="sec"><b>Device</b>
     <form id="ota" method="POST" action="/ota" enctype="multipart/form-data" class="item"><label>Firmware update</label><input type="file" name="fw" accept=".bin" style="color:#ccc"><button class="btn">Upload firmware</button></form>
-    <a href="/quick" style="color:#aaa;text-align:center;font-size:14px">Phone shortcut page (save this to your home screen)</a>
-    <button class="btn grey" id="reboot">Restart</button>
-  </div></div>
+    <a class="btn" href="/quick">Phone page</a>
+    <button class="btn" id="reboot">Restart</button>
+  </div>
 </div>
 
-<div class="savebar"><button class="btn" id="save">Save</button></div>
-<nav>
-  <button class="active" data-p="p_light"><div>&#9728;</div>Lights</button>
-  <button data-p="p_printer"><div>&#9881;</div>Printer</button>
-  <button data-p="p_wifi"><div>&#9990;</div>Wi-Fi</button>
-  <button data-p="p_sys"><div>&#9776;</div>Device</button>
-</nav>
+<div class="sheet" id="sheet" hidden><div class="sheetbox"><div class="row"><b id="sheetT"></b><button class="btn" id="sheetX">Done</button></div><div id="sheetB"></div></div></div>
+<div id="toast"></div>
+<nav><button class="on" data-p="p_light">Lights</button><button data-p="p_setup">Setup</button></nav>
 
 <script>
 const $=id=>document.getElementById(id);
-let C=null,EFFECTS=[],STATES=[],activeBox=null;
 const stripH=c=>c.replace('#','').toUpperCase();
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));
-  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===b.dataset.p));
-  window.scrollTo(0,0);
-});
-// colour 1, colour 2 per effect (same order as the effect list); picking an effect loads these, then you can change them
 const PRE=[['000000','000000'],['FFFFFF','000000'],['FFFFFF','000000'],['FFFFFF','000000'],['0080FF','000000'],['FFFFFF','000000'],['FFFFFF','000000'],['FFFFFF','000000'],
 ['FFFFFF','0040FF'],['FFFFFF','000000'],['FF0000','000000'],['FF0000','000000'],['FFC020','FFFFFF'],['0040FF','000000'],['2080FF','000000'],['40A0FF','000000'],
 ['FF0000','000000'],['00D0FF','FF8000'],['00FF40','000000'],['FF0000','FFFFFF'],['40C0FF','000000'],['FFFFFF','2060FF'],['FF8000','0080FF'],['60A0FF','FFFFFF'],['FF3010','60A0FF'],
-['FF0000','FFFFFF'],['FF0000','0000FF'],['FF0000','FFFFFF'],['FF8000','000000'],['FF8000','000000'],['FF8000','000000'],['FFF0C0','001028'],['FF9020','FFD080'],['FF4000','FFC000'],['FF4020','300040'],['00FF80','A040FF'],['0060FF','FFFFFF'],['2030A0','C0D0FF'],['60A0FF','001030'],['FFFFFF','001030'],['FF2000','FFD060'],['FF0020','000000'],['FF0000','00FF00'],['FF6000','8000FF'],['FF4040','40A0FF'],['FFFFFF','000000'],['FFFFFF','000000'],['FFFFFF','6080FF'],['60C0FF','FF4000'],['FF3000','0040FF'],['FFE000','FF2020'],['FF40C0','100010'],['00FF60','001008'],['FF00A0','0040FF'],['80C0FF','000000']];
-function lookBox(look){
-  const d=document.createElement('div');d.style.cssText='display:flex;flex-direction:column;gap:1.1rem';
-  d.innerHTML=`
-  <div class="item"><label>Effect</label><select class="e"></select></div>
-  <div class="pair"><div class="item"><label>Colour 1</label><input type="color" class="c1"></div><div class="item"><label>Colour 2</label><input type="color" class="c2"></div></div>
-  <div class="item"><label>Speed</label><input type="range" class="sp" min="1" max="100"></div>
-  <div class="item"><label>Brightness</label><input type="range" class="br" min="1" max="100"></div>
-  <div class="row"><span>React to sound</span><label class="sw"><input type="checkbox" class="rc"><i></i></label></div>
-  <button class="btn grey try">Preview on the light</button>`;
-  const e=d.querySelector('.e');EFFECTS.forEach((n,i)=>e.add(new Option(n,i)));
-  e.value=look.effect;d.querySelector('.c1').value='#'+look.c1;d.querySelector('.c2').value='#'+look.c2;
-  d.querySelector('.sp').value=look.speed;d.querySelector('.br').value=look.bright;d.querySelector('.rc').checked=!!look.react;
-  e.onchange=()=>{const p=PRE[+e.value];if(!p)return;d.querySelector('.c1').value='#'+p[0];d.querySelector('.c2').value='#'+p[1];d.querySelector('.sp').value=50;d.querySelector('.br').value=80;};
-  d.addEventListener('input',()=>activeBox=d);d.addEventListener('change',()=>activeBox=d);
-  d.get=()=>({effect:+e.value,c1:stripH(d.querySelector('.c1').value),c2:stripH(d.querySelector('.c2').value),speed:+d.querySelector('.sp').value,bright:+d.querySelector('.br').value,react:d.querySelector('.rc').checked});
-  d.querySelector('.try').onclick=()=>fetch('/api/preview',{method:'POST',body:JSON.stringify(d.get())});
-  return d;
-}
-let stateBoxes=[],manualBox=null;
-function build(){
-  $('onoff').checked=C.on;$('master').value=C.master;$('reverse').value=C.reverse?1:0;$('manual').checked=C.manual;
-  $('printerHost').value=C.printerHost;$('printerPort').value=C.printerPort;$('hold').value=C.hold;$('mic').value=C.mic;
-  $('ssid').value=C.ssid;$('host').value=C.host;$('leds').value=C.leds;$('order').value=C.order;$('power').value=C.power;
-  $('manualBox').innerHTML='';manualBox=lookBox(C.manualLook);$('manualBox').appendChild(manualBox);
-  $('stateCards').innerHTML='';stateBoxes=[];
-  C.states.forEach((l,i)=>{
-    const p=document.createElement('div');p.className='panel shut';
-    p.innerHTML=`<div class="hd"><span>${STATES[i]}</span><b>&#9662;</b></div><div class="bd"></div>`;
-    const b=lookBox(l);p.querySelector('.bd').appendChild(b);stateBoxes.push(b);
-    p.querySelector('.hd').onclick=()=>p.classList.toggle('shut');
-    $('stateCards').appendChild(p);
-  });
-  const mc=$('manualCard');showMode();
-  mc.querySelector('.hd').onclick=()=>mc.classList.toggle('shut');
-}
-function showMode(){C.manual=$('manual').checked;$('manualCard').style.display=C.manual?'block':'none';$('stNote').textContent=C.manual?'Not used while Always on is switched on':'';}
+['FF0000','FFFFFF'],['FF0000','0000FF'],['FF0000','FFFFFF'],['FF8000','000000'],['FF8000','000000'],['FF8000','000000'],['FFF0C0','001028'],['FF9020','FFD080'],['FF4000','FFC000'],['FF4020','300040'],['00FF80','A040FF'],['0060FF','FFFFFF'],['2030A0','C0D0FF'],['60A0FF','001030'],['FFFFFF','001030'],['FF2000','FFD060'],['FF0020','000000'],['FF0000','00FF00'],['FF6000','8000FF'],['FF4040','40A0FF'],['FFFFFF','000000'],['FFFFFF','000000'],['FFFFFF','6080FF'],['60C0FF','FF4000'],['FF3000','0040FF'],['FFE000','FF2020'],['FF40C0','100010'],['00FF60','001008'],['FF00A0','0040FF'],['80C0FF','000000'],['FF3000','00A0FF']];
+const GR=[['Basic',['Solid','Breathing','Flashing','Flowing','Marquee','Colour cycle','Rainbow','Progress bar','Sound reactive','Off']],
+['Sci-fi',['Knight Rider','Cylon eye','Flux capacitor','Lightsaber','Warp core','Tractor beam','HAL 9000','Tron light cycles','Matrix rain','Red alert','Arc reactor','Hyperspace jump','Portal','Teleporter','Proton pack']],
+['Vehicles',['Ambulance','Police','Fire engine','Hazard lights','Turn signal','Tow truck beacon']],
+['Cosy',['Candle','Campfire','Lava lamp','Lighthouse','Neon sign','Heartbeat']],
+['Nature',['Aurora','Ocean waves','Thunderstorm','Rain','Snowfall','Sunrise']],
+['Party',['Christmas lights','Halloween','Fireworks','Disco','Strobe','Twinkling stars']],
+['Fun',['Comet','Meteor shower','Bouncing ball','Pac-Man','Sonar','Plasma']],
+['Music',['Live band']]];
+let C,EF=[],ST=[],mode='follow';
 const post=o=>fetch('/api/config',{method:'POST',body:JSON.stringify(o)});
-$('manual').onchange=()=>{showMode();post({manual:C.manual})};
-$('setAlways').onclick=async()=>{
-  $('manual').checked=true;showMode();
-  const r=await post({manual:true,manualLook:manualBox.get()});
-  const b=$('setAlways');b.textContent=r.ok?'Set':'Failed';setTimeout(()=>b.textContent='Set as always on',1800);
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',1200);}
+let liveT,saveT,pend={};
+function push(o){
+  Object.assign(pend,o);
+  clearTimeout(liveT);liveT=setTimeout(()=>post(Object.assign({live:1},pend)),80);
+  clearTimeout(saveT);saveT=setTimeout(async()=>{const p=pend;pend={};const r=await post(p);toast(r.ok?'Saved':'Failed');},1500);
+}
+
+function editor(look,opt,cb){
+  const el=document.createElement('div');
+  let cur=Object.assign({},look),h='';
+  GR.forEach(g=>{
+    h+='<h3>'+g[0]+'</h3><div class="grid">'+g[1].map(n=>{const i=EF.indexOf(n);return i<0?'':'<button class="tile" data-i="'+i+'"><i style="background:#'+PRE[i][0]+'"></i><i style="background:#'+PRE[i][1]+'"></i>'+n+'</button>';}).join('')+'</div>';
+  });
+  h+='<div class="tune"><div class="pair"><div class="item"><label>Colour 1</label><input type="color" class="c1"></div><div class="item"><label>Colour 2</label><input type="color" class="c2"></div></div>'+
+    '<div class="item"><label>Speed</label><input type="range" class="sp" min="1" max="100"></div>'+
+    '<div class="item"><label>Brightness</label><input type="range" class="br" min="1" max="100"></div>'+
+    '<div class="row"><span>React to sound</span><label class="sw"><input type="checkbox" class="rc"><i></i></label></div>'+
+    (opt.band?'<div class="item"><label>Follows the music</label><select class="bd"><option value="0">Nothing</option><option value="1">Bass (drums)</option><option value="2">Mids (instruments)</option><option value="3">Highs (cymbals)</option></select></div>':'')+'</div>';
+  el.innerHTML=h;
+  const q=s=>el.querySelector(s);
+  function paint(){
+    el.querySelectorAll('.tile').forEach(t=>t.classList.toggle('sel',+t.dataset.i===cur.effect));
+    q('.c1').value='#'+cur.c1;q('.c2').value='#'+cur.c2;q('.sp').value=cur.speed;q('.br').value=cur.bright;q('.rc').checked=!!cur.react;
+    if(q('.bd'))q('.bd').value=cur.band||0;
+  }
+  const fire=()=>cb(Object.assign({},cur));
+  el.querySelectorAll('.tile').forEach(t=>t.onclick=()=>{const i=+t.dataset.i;cur.effect=i;cur.c1=PRE[i][0];cur.c2=PRE[i][1];cur.speed=50;cur.bright=100;paint();fire();});
+  q('.c1').oninput=()=>{cur.c1=stripH(q('.c1').value);fire();};
+  q('.c2').oninput=()=>{cur.c2=stripH(q('.c2').value);fire();};
+  q('.sp').oninput=()=>{cur.speed=+q('.sp').value;fire();};
+  q('.br').oninput=()=>{cur.bright=+q('.br').value;fire();};
+  q('.rc').onchange=()=>{cur.react=q('.rc').checked;fire();};
+  if(q('.bd'))q('.bd').onchange=()=>{cur.band=+q('.bd').value;fire();};
+  paint();
+  return el;
+}
+
+function openSheet(title,el){$('sheetT').textContent=title;$('sheetB').innerHTML='';$('sheetB').appendChild(el);$('sheet').hidden=false;$('sheet').scrollTop=0;}
+$('sheetX').onclick=()=>{$('sheet').hidden=true;};
+
+function buildStates(){
+  $('stateRows').innerHTML='';
+  C.states.forEach((l,k)=>{
+    const b=document.createElement('button');b.className='line';
+    b.innerHTML='<i style="background:#'+l.c1+'"></i><span>'+ST[k]+'</span><em>'+EF[l.effect]+'</em>';
+    b.onclick=()=>openSheet(ST[k],editor(C.states[k],{},nl=>{
+      C.states[k]=nl;b.innerHTML='<i style="background:#'+nl.c1+'"></i><span>'+ST[k]+'</span><em>'+EF[nl.effect]+'</em>';
+      fetch('/api/preview',{method:'POST',body:JSON.stringify(nl)});
+      push({states:C.states});
+    }));
+    $('stateRows').appendChild(b);
+  });
+}
+function buildOne(){
+  $('m_one').innerHTML='';
+  $('m_one').appendChild(editor(C.manualLook,{},l=>{C.manualLook=l;push({manual:true,triple:false,manualLook:l});}));
+}
+function buildZones(){
+  $('zones').innerHTML='';
+  ['Left third','Middle third','Right third'].forEach((nm,k)=>{
+    const z=document.createElement('div');z.className='zone';
+    const head=document.createElement('button');head.className='line';
+    const set=l=>{head.innerHTML='<i style="background:#'+l.c1+'"></i><span>'+nm+'</span><em>'+EF[l.effect]+'</em>';};
+    set(C.tripleLooks[k]);
+    const body=document.createElement('div');body.className='body';
+    body.appendChild(editor(C.tripleLooks[k],{band:true},l=>{C.tripleLooks[k]=l;set(l);push({manual:true,triple:true,tripleLooks:C.tripleLooks});}));
+    head.onclick=()=>z.classList.toggle('open');
+    z.appendChild(head);z.appendChild(body);$('zones').appendChild(z);
+  });
+}
+$('rand3').onclick=()=>{
+  const skip=['Off','Solid','Progress bar','Sound reactive','Live band'];
+  const ok=[];EF.forEach((n,i)=>{if(!skip.includes(n)&&PRE[i])ok.push(i);});
+  const pick=[];while(pick.length<3){const i=ok[Math.floor(Math.random()*ok.length)];if(!pick.includes(i))pick.push(i);}
+  C.tripleLooks=pick.map((i,k)=>({effect:i,c1:PRE[i][0],c2:PRE[i][1],speed:50,bright:100,react:false,band:(C.tripleLooks[k]||{}).band||0}));
+  buildZones();post({manual:true,triple:true,tripleLooks:C.tripleLooks});
 };
-$('onoff').onchange=()=>fetch('/api/config',{method:'POST',body:JSON.stringify({on:$('onoff').checked})});
-$('master').oninput=()=>fetch('/api/config',{method:'POST',body:JSON.stringify({master:+$('master').value,live:1})});
+
+function setMode(m,send){
+  mode=m;
+  document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  $('m_follow').style.display=m==='follow'?'block':'none';
+  $('m_one').style.display=m==='one'?'block':'none';
+  $('m_three').style.display=m==='three'?'block':'none';
+  if(send){
+    if(m==='follow')post({manual:false});
+    else if(m==='one')post({manual:true,triple:false});
+    else post({manual:true,triple:true});
+  }
+}
+document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>setMode(b.dataset.m,true));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===b.dataset.p));
+  window.scrollTo(0,0);
+});
+$('onoff').onchange=()=>post({on:$('onoff').checked});
+$('master').oninput=()=>post({master:+$('master').value,live:1});
+$('master').onchange=()=>post({master:+$('master').value});
+
 $('save').onclick=async()=>{
-  const body={master:+$('master').value,reverse:$('reverse').value=='1',manual:$('manual').checked,
-    printerHost:$('printerHost').value.trim(),printerPort:+$('printerPort').value,hold:+$('hold').value,mic:+$('mic').value,
-    ssid:$('ssid').value,host:$('host').value.trim(),leds:+$('leds').value,order:+$('order').value,power:+$('power').value,
-    manualLook:manualBox.get(),states:stateBoxes.map(b=>b.get()),save:1};
+  const body={reverse:$('reverse').value=='1',printerHost:$('printerHost').value.trim(),printerPort:+$('printerPort').value,hold:+$('hold').value,mic:+$('mic').value,
+    ssid:$('ssid').value,host:$('host').value.trim(),leds:+$('leds').value,lit:+$('lit').value,order:+$('order').value,power:+$('power').value,save:1};
   if($('pass').value)body.pass=$('pass').value;
-  const r=await fetch('/api/config',{method:'POST',body:JSON.stringify(body)});
-  if(r.ok&&activeBox)fetch('/api/preview',{method:'POST',body:JSON.stringify(activeBox.get())});
-  const b=$('save');b.textContent=r.ok?'Saved':'Failed';setTimeout(()=>b.textContent='Save',1800);
+  const r=await post(body);const b=$('save');b.textContent=r.ok?'Saved':'Failed';setTimeout(()=>b.textContent='Save',1800);
 };
 $('scan').onclick=async()=>{
   const b=$('scan'),f=$('found');b.textContent='Loading...';f.innerHTML='';
@@ -188,23 +238,44 @@ $('scan').onclick=async()=>{
   const t=setInterval(async()=>{
     const s=await (await fetch('/api/scan')).json();
     f.innerHTML='';
-    s.list.forEach(p=>{const x=document.createElement('button');x.className='btn grey';x.textContent=p.name+'  '+p.ip;
+    s.list.forEach(p=>{const x=document.createElement('button');x.className='btn';x.textContent=p.name+'  '+p.ip;
       x.onclick=async()=>{$('printerHost').value=p.ip;$('printerPort').value=7125;
-        await fetch('/api/config',{method:'POST',body:JSON.stringify({printerHost:p.ip,printerPort:7125})});x.textContent='Set';};
+        await post({printerHost:p.ip,printerPort:7125});x.textContent='Set';};
       f.appendChild(x);});
     if(s.state==2){clearInterval(t);b.textContent='Find printers';if(!s.list.length)f.innerHTML='<div class="small" style="text-align:center">None found</div>';}
   },1000);
 };
 $('reboot').onclick=()=>fetch('/api/reboot',{method:'POST'});
-async function poll(){
+
+let demoNow=false;
+$('demo').onclick=()=>{demoNow=!demoNow;fetch('/api/demo',{method:'POST',body:JSON.stringify({on:demoNow,ms:2000})});showDemo();};
+function showDemo(){const b=$('demo');b.style.background=demoNow?'#fff':'#000';b.style.color=demoNow?'#000':'#fff';}
+let busy=false,cells=[];
+async function frame(){
+  if(busy||document.hidden)return;busy=true;
+  try{
+    const s=await (await fetch('/api/frame')).text(),n=Math.floor(s.length/6);
+    if(cells.length!==n){$('bar').innerHTML='';cells=[];for(let i=0;i<n;i++){const d=document.createElement('i');$('bar').appendChild(d);cells.push(d);}}
+    for(let i=0;i<n;i++)cells[i].style.background='#'+s.substr(i*6,6);
+  }catch(e){}
+  busy=false;
+}
+setInterval(frame,100);
+async function info(){
   try{const s=await (await fetch('/api/status')).json();
-    $('status').style.display='none';
-    $('pbar').style.width=(s.progress*100)+'%';$('ver').textContent='Firmware '+s.fw;}
-  catch(e){$('status').style.display='block';$('status').textContent='Loading...'}
-  setTimeout(poll,1500);
+    demoNow=!!s.demo;showDemo();$('info').textContent=(s.demo?'Demo: '+s.demo:s.state)+(s.link&&s.state==='Printing'?' '+Math.round(s.progress*100)+'%':'')+'  ·  v'+s.fw;}
+  catch(e){$('info').textContent='Connecting...';}
+  setTimeout(info,2000);
 }
 (async()=>{
-  const m=await (await fetch('/api/meta')).json();EFFECTS=m.effects;STATES=m.states;
-  C=await (await fetch('/api/config')).json();build();poll();
+  const m=await (await fetch('/api/meta')).json();EF=m.effects;ST=m.states;
+  C=await (await fetch('/api/config')).json();
+  $('onoff').checked=C.on;$('master').value=C.master;$('reverse').value=C.reverse?1:0;
+  $('printerHost').value=C.printerHost;$('printerPort').value=C.printerPort;$('hold').value=C.hold;$('mic').value=C.mic;
+  $('ssid').value=C.ssid;$('host').value=C.host;$('leds').value=C.leds;$('lit').value=C.lit||0;$('order').value=C.order;$('power').value=C.power;
+  buildStates();buildOne();buildZones();
+  setMode(C.manual?(C.triple?'three':'one'):'follow',false);
+  info();frame();
 })();
-</script></body></html>)HTML";
+</script></body></html>
+)HTML";
