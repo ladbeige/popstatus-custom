@@ -11,12 +11,14 @@
 
 Those are recorded from the bar itself. [See all the effects](docs/effects.md)
 
+**Installing takes about a minute in your browser, no cable needed: [how to install](#installing)**
+
 My own firmware for the BIQU PopStatus LED bar (the ESP32-C3 one with 27 LEDs). I wanted more lighting options than the stock firmware has, so I wrote this. It reads the status of a Klipper printer through Moonraker. I run it with a Snapmaker U1 and haven't tried other printers.
 
-Not made by or connected to BIQU / BigTreeTech. Their original firmware and case files are here: https://github.com/bigtreetech/PopStatus. None of their code or files are in this repo.
+Not made by or connected to BIQU / BigTreeTech. Their original firmware and case files are [on their GitHub](https://github.com/bigtreetech/PopStatus). None of their code or files are in this repo.
 
 ## What it does
-- 66 effects, listed below with what they look like.
+- 66 [effects](#the-effects).
 - Live band: the left of the bar follows the drums, the middle follows the other instruments and the right follows the cymbals. It listens through the microphone, or you can open `/music` on your PC or phone, pick an mp3 and it follows the song instead. The browser plays and analyses the song and only sends three loudness numbers to the bar; the song never goes to the PopStatus.
 
   ![Live band](docs/effects/live-band.gif)
@@ -37,7 +39,7 @@ Not made by or connected to BIQU / BigTreeTech. Their original firmware and case
 - A setting to only light the first N LEDs and leave the rest off.
 - Any effect can react to sound, so it gets brighter and dimmer with the noise in the room.
 - Settings page at `http://popstatus.local` with a live view of the bar at the top, effects as tiles and changes applied as you make them, a simple one-tap page for your phone at `/quick`, and a button to find printers on your network.
-- You can upload new firmware from the settings page.
+- Installs and updates over Wi-Fi from the browser.
 
 ## The effects
 **Basic**: solid, breathing, flashing, flowing, marquee, colour cycle, rainbow, progress bar, sound reactive
@@ -81,7 +83,7 @@ Every one of them is on [the effects page](docs/effects.md). Strobe and the fast
 ## Microphone: local only
 The microphone never records anything and never sends anything online. Everything stays on the device.
 
-I added this section because I wasn't sure what the original firmware does with the microphone, and I didn't want to have to wonder about my own. I haven't claimed anything about the stock firmware, I just made sure this one is clear.
+I added this section because I wasn't sure what the original firmware does with the microphone, and I didn't want to have to wonder about my own.
 
 - It is only used to measure how loud the room is. Each chunk of sound is turned into one loudness number and then thrown away.
 - No audio is saved, not in memory and not in flash.
@@ -92,21 +94,30 @@ I added this section because I wasn't sure what the original firmware does with 
 You can check this in `micUpdate()` in `src/main.cpp`.
 
 ## Installing
-Back up the original firmware first so you can go back:
+All in your browser, no cable needed. The PopStatus has to be on your Wi-Fi already.
+
+1. Download [popstatus_custom_firmware.bin](https://github.com/ladbeige/popstatus-custom/releases/latest/download/popstatus_custom_firmware.bin).
+2. Open your PopStatus page, go to **Settings**, find **Firmware Update** and press **Select .bin file**.
+3. Pick the file. Leave it plugged in for about 10 seconds while it restarts, then refresh the page.
+
+It copies your Wi-Fi and printer from the original firmware, so it should reconnect by itself. If the page doesn't come back, try http://popstatus.local. If you see a Wi-Fi network called "PopStatus-Setup", connect to it and open http://192.168.4.1 to set the Wi-Fi again.
+
+**Updating later:** the same, but the button is on the **Setup** tab (**Device** in 1.4). Your settings stay.
+
+**Going back to the original:** [download the original firmware from BIGTREETECH](https://github.com/bigtreetech/PopStatus/raw/c2bbf43/Firmware/v1.0.0/pop_status_v1.0.0.bin) and upload it on the **Setup** tab.
+
+I tested both ways with the original V1.0.0.
+
+<details>
+<summary>If it ever stops starting: put it back over USB</summary>
+
+Use a USB data cable. You need Python, and COMPORT is the port the PopStatus shows up as. This works with either file.
 
     python -m pip install esptool
-    esptool --chip esp32c3 --port COMPORT read-flash 0 0x400000 stock-backup.bin
-
-Then flash this one. This only writes the app, so your Wi-Fi settings stay:
-
     esptool --chip esp32c3 --port COMPORT erase-region 0xc000 0x2000
-    esptool --chip esp32c3 --port COMPORT write-flash 0x10000 releases/popstatus_custom_firmware.bin
+    esptool --chip esp32c3 --port COMPORT write-flash 0x10000 popstatus_custom_firmware.bin
 
-On the first start it copies the Wi-Fi and printer address from the stock firmware, so it should reconnect by itself. If it has nothing to copy it makes a Wi-Fi network called "PopStatus-Setup"; connect to it and open http://192.168.4.1.
-
-To go back to the original: `esptool --chip esp32c3 --port COMPORT write-flash 0 stock-backup.bin`
-
-After that you can update it from the Setup tab on the settings page.
+</details>
 
 ## Building
 Install [PlatformIO](https://platformio.org) and run `pio run`. The result is in `.pio/build/popstatus/firmware.bin`.
@@ -119,8 +130,6 @@ I got these by looking at the stock firmware.
 | LED data | GPIO5 |
 | Mic chip (ES8311) I2C | SDA 2, SCL 3 |
 | I2S | MCLK 0, BCK 1, WS 4, DOUT 7, DIN 10 |
-
-The flash layout is the same as the stock one.
 
 ## State of things
 Works on my PopStatus with my U1. The mic sensitivity may need adjusting. Use it at your own risk.
