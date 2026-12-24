@@ -272,3 +272,13 @@ bool configSave() {
   p.end();
   return ok;
 }
+
+bool configReset() {
+  Config old = cfg;
+  configDefaults();
+  cfg.ssid = old.ssid; cfg.pass = old.pass; cfg.host = old.host;
+  cfg.printerHost = old.printerHost; cfg.printerPort = old.printerPort;
+  if (configSave()) return true;
+  cfg = old;
+  return false;
+}

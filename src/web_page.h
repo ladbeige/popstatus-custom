@@ -57,6 +57,7 @@ nav button{flex:1;height:60px;background:#000;color:#888;border:0;font-size:15px
 nav button.on{background:#fff;color:#000}
 #toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);background:#fff;color:#000;padding:8px 18px;font-size:14px;display:none;z-index:30}
 .small{color:#999;font-size:12px}
+[hidden]{display:none!important}
 </style></head><body>
 <div id="top">
   <div class="hdr"><b>PopStatus</b><span id="info"></span><label class="sw"><input type="checkbox" id="onoff"><i></i></label></div>
@@ -102,6 +103,9 @@ nav button.on{background:#fff;color:#000}
     <form id="ota" method="POST" action="/ota" enctype="multipart/form-data" class="item"><label>Firmware update</label><input type="file" name="fw" accept=".bin" style="color:#ccc"><button class="btn">Upload firmware</button></form>
     <a class="btn" href="/quick">Phone page</a>
     <button class="btn" id="reboot">Restart</button>
+    <button class="btn" id="defaults">Back to defaults</button>
+    <div class="item" id="sure" hidden><label>Are you sure? All your light settings go back to how they came. Wi-Fi and printer stay.</label>
+      <div class="pair"><button class="btn" id="sureNo">Cancel</button><button class="btn" id="sureYes">Yes, reset</button></div></div>
   </div>
 </div>
 
@@ -249,6 +253,14 @@ $('scan').onclick=async()=>{
   },1000);
 };
 $('reboot').onclick=()=>fetch('/api/reboot',{method:'POST'});
+const sure=on=>{$('sure').hidden=!on;$('defaults').hidden=on;if(on)$('sure').scrollIntoView({block:'nearest'});};
+$('defaults').onclick=()=>sure(true);
+$('sureNo').onclick=()=>sure(false);
+$('sureYes').onclick=async()=>{
+  clearTimeout(liveT);clearTimeout(saveT);pend={};   // an unsaved change must not land on top of the defaults
+  let ok=false;try{ok=(await fetch('/api/defaults',{method:'POST'})).ok;}catch(e){}
+  toast(ok?'Back to defaults':'Failed');if(ok)setTimeout(()=>location.reload(),900);else sure(false);
+};
 
 let demoNow=false;
 $('demo').onclick=()=>{demoNow=!demoNow;fetch('/api/demo',{method:'POST',body:JSON.stringify({on:demoNow,ms:2000})});showDemo();};

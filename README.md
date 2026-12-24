@@ -36,6 +36,7 @@ It copies your Wi-Fi and printer over, so it should reconnect by itself.
 - Split the bar in three with an effect on each part.
 - Any effect can react to sound. Live band follows music in the room, or an mp3 you pick at `/music`.
 - Can turn itself off after a print.
+- A Back to defaults button on the **Setup** tab. It keeps your Wi-Fi and printer.
 - A simple page for your phone at `/quick`.
 
 Some effects flash fast (strobe, police, hazard lights, star power, self-destruct) and can bother people who are sensitive to flashing lights.

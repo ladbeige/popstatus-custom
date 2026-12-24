@@ -13,7 +13,7 @@
 #define PIN_I2S_DOUT   7
 #define PIN_I2S_DIN    10
 
-#define FW_VERSION     "1.9"
+#define FW_VERSION     "1.9.1"
 
 // ---- Effects ----
 enum EffectId : uint8_t {
@@ -72,6 +72,7 @@ struct Config {
 extern Config cfg;
 
 void configDefaults();
+bool configReset();   // light settings back to the defaults, keeps Wi-Fi, device name and printer; false = could not save
 bool configLoad();
 bool configSave();   // false = not saved
 String configToJson();

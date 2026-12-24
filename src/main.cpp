@@ -336,6 +336,11 @@ static void setupWeb() {
     d["demo"] = demoOn ? effectName(demoIdx) : ""; d["heap"] = ESP.getFreeHeap(); d["fw"] = FW_VERSION;
     String o; serializeJson(d, o); sendJson(o);
   });
+  server.on("/api/defaults", HTTP_POST, [] {
+    demoOn = false; previewActive = false;
+    bool ok = configReset();
+    server.send(ok ? 200 : 500, "text/plain", ok ? "ok" : "could not save");
+  });
   server.on("/api/reboot", HTTP_POST, [] { server.send(200, "text/plain", "ok"); rebootPending = true; rebootAt = millis() + 500; });
 
   server.on("/ota", HTTP_POST, [] {
