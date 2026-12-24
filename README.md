@@ -47,9 +47,9 @@ It only measures how loud the room is. Nothing is recorded, saved or sent. The f
 I run it with a Snapmaker U1 and haven't tried other printers. Use it at your own risk. Not made by or connected to BIQU / BigTreeTech, and none of their code or files are in this repo.
 
 <details>
-<summary>Building it yourself, pins, and USB rescue</summary>
+<summary>Optional: building it yourself, pins, and USB rescue</summary>
 
-Install [PlatformIO](https://platformio.org) and run `pio run`. The result is in `.pio/build/popstatus/firmware.bin`.
+You don't need this to install it. To build it yourself, install [PlatformIO](https://platformio.org) and run `pio run`. The result is in `.pio/build/popstatus/firmware.bin`.
 
 ESP32-C3, 27 LEDs on GPIO5. Mic chip (ES8311): I2C SDA 2, SCL 3, I2S MCLK 0, BCK 1, WS 4, DOUT 7, DIN 10.
 
