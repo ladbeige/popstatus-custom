@@ -298,11 +298,13 @@ static void setupWeb() {
     String oldHost = cfg.host, oldSsid = cfg.ssid, oldPass = cfg.pass;
     if (!configFromJson(b)) { server.send(400, "text/plain", "bad json"); return; }
     JsonDocument d; deserializeJson(d, b);
-    if (d["save"] | false) {
-      configSave();
-      if (cfg.host != oldHost || cfg.ssid != oldSsid || cfg.pass != oldPass) { rebootPending = true; rebootAt = millis() + 1200; }
-    } else if (!(d["live"] | false)) configSave();
-    server.send(200, "text/plain", "ok");
+    // the pages send 1, not true: "| false" would read that as false
+    bool saved = true;
+    if (d["save"].as<bool>()) {
+      saved = configSave();
+      if (saved && (cfg.host != oldHost || cfg.ssid != oldSsid || cfg.pass != oldPass)) { rebootPending = true; rebootAt = millis() + 1200; }
+    } else if (!d["live"].as<bool>()) saved = configSave();
+    server.send(saved ? 200 : 500, "text/plain", saved ? "ok" : "could not save");
   });
   server.on("/api/preview", HTTP_POST, [] {
     JsonDocument d;

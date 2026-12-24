@@ -1,5 +1,6 @@
 #include "config.h"
 #include <Preferences.h>
+#include <memory>
 #include <ArduinoJson.h>
 #include <nvs.h>
 
@@ -113,12 +114,27 @@ static uint32_t parseHex(const char *s, uint32_t def) {
   return end == s ? def : (v & 0xFFFFFF);
 }
 
-static void lookTo(JsonObject o, const Look &l) {
+// Two shapes: named fields for the page, a short list for storage.
+static void lookTo(JsonVariant v, const Look &l, bool pack) {
+  if (pack) {
+    JsonArray a = v.to<JsonArray>();
+    a.add(l.effect); a.add(l.c1); a.add(l.c2); a.add(l.speed); a.add(l.bright); a.add(l.react); a.add(l.band);
+    return;
+  }
+  JsonObject o = v.to<JsonObject>();
   o["effect"] = l.effect; o["c1"] = hex6(l.c1); o["c2"] = hex6(l.c2);
   o["speed"] = l.speed; o["bright"] = l.bright; o["react"] = l.react; o["band"] = l.band;
 }
 static void lookFrom(JsonVariantConst o, Look &l) {
   if (o.isNull()) return;
+  if (o.is<JsonArrayConst>()) {
+    if (o.size() < 7) return;
+    l.effect = constrain((int)o[0], 0, FX_COUNT - 1);
+    l.c1 = (uint32_t)o[1] & 0xFFFFFF; l.c2 = (uint32_t)o[2] & 0xFFFFFF;
+    l.speed = constrain((int)o[3], 1, 100); l.bright = constrain((int)o[4], 1, 100);
+    l.react = o[5]; l.band = constrain((int)o[6], 0, 3);
+    return;
+  }
   if (o["effect"].is<int>()) l.effect = constrain((int)o["effect"], 0, FX_COUNT - 1);
   if (o["c1"].is<const char *>()) l.c1 = parseHex(o["c1"], l.c1);
   if (o["c2"].is<const char *>()) l.c2 = parseHex(o["c2"], l.c2);
@@ -128,28 +144,35 @@ static void lookFrom(JsonVariantConst o, Look &l) {
   if (o["band"].is<int>()) l.band = constrain((int)o["band"], 0, 3);
 }
 
-static String toJson(bool withSecrets) {
-  JsonDocument d;
+static void toDoc(JsonDocument &d, bool store) {
   d["on"] = cfg.on; d["master"] = cfg.master; d["reverse"] = cfg.reverse; d["leds"] = cfg.leds; d["lit"] = cfg.lit;
   d["order"] = cfg.order; d["power"] = cfg.powerLimitMa; d["manual"] = cfg.manual;
   d["hold"] = cfg.completeHoldS; d["offMin"] = cfg.offAfterMin; d["mic"] = cfg.micGain;
-  lookTo(d["manualLook"].to<JsonObject>(), cfg.manualLook);
+  lookTo(d["manualLook"].to<JsonVariant>(), cfg.manualLook, store);
   d["triple"] = cfg.triple;
   JsonArray ta = d["tripleLooks"].to<JsonArray>();
-  for (int i = 0; i < 3; i++) lookTo(ta.add<JsonObject>(), cfg.tripleLooks[i]);
+  for (int i = 0; i < 3; i++) lookTo(ta.add<JsonVariant>(), cfg.tripleLooks[i], store);
   JsonArray a = d["states"].to<JsonArray>();
-  for (int i = 0; i < ST_COUNT; i++) lookTo(a.add<JsonObject>(), cfg.states[i]);
+  for (int i = 0; i < ST_COUNT; i++) lookTo(a.add<JsonVariant>(), cfg.states[i], store);
   d["ssid"] = cfg.ssid; d["host"] = cfg.host;
   d["printerHost"] = cfg.printerHost; d["printerPort"] = cfg.printerPort;
-  if (withSecrets) d["pass"] = cfg.pass; else d["hasPass"] = cfg.pass.length() > 0;
+  if (store) d["pass"] = cfg.pass; else d["hasPass"] = cfg.pass.length() > 0;
+}
+
+String configToJson() {
+  JsonDocument d; toDoc(d, false);
   String s; serializeJson(d, s); return s;
 }
 
-String configToJson() { return toJson(false); }
-
+static void fromDoc(const JsonDocument &d);
 bool configFromJson(const String &json) {
   JsonDocument d;
   if (deserializeJson(d, json)) return false;
+  fromDoc(d);
+  return true;
+}
+
+static void fromDoc(const JsonDocument &d) {
   if (d["on"].is<bool>()) cfg.on = d["on"];
   if (d["master"].is<int>()) cfg.master = constrain((int)d["master"], 1, 100);
   if (d["reverse"].is<bool>()) cfg.reverse = d["reverse"];
@@ -175,7 +198,6 @@ bool configFromJson(const String &json) {
     if (h.length() == 0 || isPrivateIp(h)) cfg.printerHost = h;   // public addresses are ignored
   }
   if (d["printerPort"].is<int>()) cfg.printerPort = constrain((int)d["printerPort"], 1, 65535);
-  return true;
 }
 
 // Copy Wi-Fi + printer settings from the stock firmware's storage (namespace app_nvs),
@@ -197,21 +219,45 @@ static void importStock() {
   nvs_close(h);
 }
 
-bool configLoad() {
-  configDefaults();
+// Settings are kept as a small binary "cfg2". They used to be JSON text ("cfg"), about 1.2 KB in one piece, which stopped
+// fitting: this storage is only 12 KB and is shared with the stock firmware's data and the Wi-Fi driver.
+static bool loadPacked() {
   Preferences p;
-  p.begin("popx", true);
-  String j = p.getString("cfg", "");
+  if (!p.begin("popx", true)) return false;
+  size_t n = p.getBytesLength("cfg2");
+  std::unique_ptr<uint8_t[]> b(n ? new uint8_t[n] : nullptr);
+  bool ok = n && p.getBytes("cfg2", b.get(), n) == n;
   p.end();
-  if (j.length() && configFromJson(j)) return true;
-  importStock();
-  configSave();
-  return false;
+  JsonDocument d;
+  if (!ok || deserializeMsgPack(d, b.get(), n)) return false;
+  fromDoc(d);
+  return true;
 }
 
-void configSave() {
+bool configLoad() {
+  configDefaults();
+  if (loadPacked()) return true;
   Preferences p;
-  p.begin("popx", false);
-  p.putString("cfg", toJson(true));
+  p.begin("popx", true);
+  String j = p.isKey("cfg") ? p.getString("cfg", "") : String();
   p.end();
+  bool old = j.length() && configFromJson(j);
+  if (!old) importStock();
+  configSave();
+  return old;
+}
+
+// false = it did not fit or did not read back the same; the last good copy is still there.
+bool configSave() {
+  JsonDocument d; toDoc(d, true);
+  size_t n = measureMsgPack(d);
+  std::unique_ptr<uint8_t[]> b(new uint8_t[n]), r(new uint8_t[n]);
+  if (d.overflowed() || serializeMsgPack(d, b.get(), n) != n) return false;
+  Preferences p;
+  if (!p.begin("popx", false)) return false;
+  bool ok = p.putBytes("cfg2", b.get(), n) == n && p.getBytesLength("cfg2") == n &&
+            p.getBytes("cfg2", r.get(), n) == n && !memcmp(b.get(), r.get(), n);
+  if (ok && p.isKey("cfg")) p.remove("cfg");   // the old text copy, only once the new one is safe
+  p.end();
+  return ok;
 }

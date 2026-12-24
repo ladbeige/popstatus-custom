@@ -13,7 +13,7 @@
 #define PIN_I2S_DOUT   7
 #define PIN_I2S_DIN    10
 
-#define FW_VERSION     "1.7"
+#define FW_VERSION     "1.8"
 
 // ---- Effects ----
 enum EffectId : uint8_t {
@@ -72,7 +72,7 @@ extern Config cfg;
 
 void configDefaults();
 bool configLoad();
-void configSave();
+bool configSave();   // false = not saved
 String configToJson();
 bool configFromJson(const String &json);
 
