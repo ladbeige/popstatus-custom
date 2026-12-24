@@ -411,6 +411,10 @@ void loop() {
   else if (apMode) chosen = &apLook;
   else if (cfg.manual) chosen = &cfg.manualLook;
   else chosen = &cfg.states[shown];
+  // follow-printer mode: some minutes after a print finishes, turn the light off; the next print wakes it
+  Look offLook; offLook.effect = FX_OFF; offLook.c1 = 0; offLook.c2 = 0; offLook.speed = 50; offLook.bright = 100;
+  if (!previewActive && !apMode && !cfg.manual && !demoOn && cfg.offAfterMin > 0 && pstate == ST_COMPLETE &&
+      millis() - completeAt > cfg.offAfterMin * 60000UL) chosen = &offLook;
   Look demoLook;
   if (demoOn && !apMode) {
     if (demoAt == 0 || millis() - demoAt >= demoMs) {

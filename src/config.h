@@ -13,7 +13,7 @@
 #define PIN_I2S_DOUT   7
 #define PIN_I2S_DIN    10
 
-#define FW_VERSION     "1.6"
+#define FW_VERSION     "1.7"
 
 // ---- Effects ----
 enum EffectId : uint8_t {
@@ -59,6 +59,7 @@ struct Config {
   bool triple = false;          // "three in one": the bar is split in three and each third shows its own look (only while Always on)
   Look tripleLooks[3];
   uint16_t completeHoldS = 120; // show "complete" this long, then idle
+  uint16_t offAfterMin = 0;     // follow-printer mode: turn the light off this many minutes after a print finishes (0 = never)
   uint8_t micGain = 50;         // 1..100 microphone sensitivity
   // network
   String ssid, pass;

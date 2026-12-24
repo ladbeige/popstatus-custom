@@ -80,6 +80,7 @@ nav button.on{background:#fff;color:#000}
     <div class="item"><label>Printer IP</label><input type="text" id="printerHost" placeholder="192.168.x.x"></div>
     <div class="item"><label>Port</label><input type="number" id="printerPort"></div>
     <div class="item"><label>Show complete for (seconds)</label><input type="number" id="hold"></div>
+    <div class="item"><label>Turn off after a print finishes (minutes, 0 = never)</label><input type="number" id="offmin" min="0" max="1440"></div>
   </div>
   <div class="sec"><b>Sound</b>
     <div class="item"><label>Microphone sensitivity</label><input type="range" id="mic" min="1" max="100"></div>
@@ -227,7 +228,7 @@ $('master').oninput=()=>post({master:+$('master').value,live:1});
 $('master').onchange=()=>post({master:+$('master').value});
 
 $('save').onclick=async()=>{
-  const body={reverse:$('reverse').value=='1',printerHost:$('printerHost').value.trim(),printerPort:+$('printerPort').value,hold:+$('hold').value,mic:+$('mic').value,
+  const body={reverse:$('reverse').value=='1',printerHost:$('printerHost').value.trim(),printerPort:+$('printerPort').value,hold:+$('hold').value,offMin:+$('offmin').value,mic:+$('mic').value,
     ssid:$('ssid').value,host:$('host').value.trim(),leds:+$('leds').value,lit:+$('lit').value,order:+$('order').value,power:+$('power').value,save:1};
   if($('pass').value)body.pass=$('pass').value;
   const r=await post(body);const b=$('save');b.textContent=r.ok?'Saved':'Failed';setTimeout(()=>b.textContent='Save',1800);
@@ -271,7 +272,7 @@ async function info(){
   const m=await (await fetch('/api/meta')).json();EF=m.effects;ST=m.states;
   C=await (await fetch('/api/config')).json();
   $('onoff').checked=C.on;$('master').value=C.master;$('reverse').value=C.reverse?1:0;
-  $('printerHost').value=C.printerHost;$('printerPort').value=C.printerPort;$('hold').value=C.hold;$('mic').value=C.mic;
+  $('printerHost').value=C.printerHost;$('printerPort').value=C.printerPort;$('hold').value=C.hold;$('offmin').value=C.offMin||0;$('mic').value=C.mic;
   $('ssid').value=C.ssid;$('host').value=C.host;$('leds').value=C.leds;$('lit').value=C.lit||0;$('order').value=C.order;$('power').value=C.power;
   buildStates();buildOne();buildZones();
   setMode(C.manual?(C.triple?'three':'one'):'follow',false);

@@ -132,7 +132,7 @@ static String toJson(bool withSecrets) {
   JsonDocument d;
   d["on"] = cfg.on; d["master"] = cfg.master; d["reverse"] = cfg.reverse; d["leds"] = cfg.leds; d["lit"] = cfg.lit;
   d["order"] = cfg.order; d["power"] = cfg.powerLimitMa; d["manual"] = cfg.manual;
-  d["hold"] = cfg.completeHoldS; d["mic"] = cfg.micGain;
+  d["hold"] = cfg.completeHoldS; d["offMin"] = cfg.offAfterMin; d["mic"] = cfg.micGain;
   lookTo(d["manualLook"].to<JsonObject>(), cfg.manualLook);
   d["triple"] = cfg.triple;
   JsonArray ta = d["tripleLooks"].to<JsonArray>();
@@ -159,6 +159,7 @@ bool configFromJson(const String &json) {
   if (d["power"].is<int>()) cfg.powerLimitMa = constrain((int)d["power"], 100, 2000);
   if (d["manual"].is<bool>()) cfg.manual = d["manual"];
   if (d["hold"].is<int>()) cfg.completeHoldS = constrain((int)d["hold"], 0, 3600);
+  if (d["offMin"].is<int>()) cfg.offAfterMin = constrain((int)d["offMin"], 0, 1440);
   if (d["mic"].is<int>()) cfg.micGain = constrain((int)d["mic"], 1, 100);
   lookFrom(d["manualLook"], cfg.manualLook);
   if (d["triple"].is<bool>()) cfg.triple = d["triple"];

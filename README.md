@@ -11,6 +11,7 @@ Not made by or connected to BIQU / BigTreeTech. Their original firmware and case
 - "Always on" mode to keep one effect running no matter what the printer is doing.
 - Three in one: the bar splits into three parts and each part runs its own effect. Pick them yourself or press Random 3. Each part can also follow the bass, mids or highs of the music.
 - Demo mode steps through every effect on its own, one every 2 seconds.
+- The light can turn itself off after a print finishes. Set how many minutes on the Setup tab (0 = never). It works in Follow printer mode, and the next print turns it back on.
 - A setting to only light the first N LEDs and leave the rest off.
 - Any effect can react to sound, so it gets brighter and dimmer with the noise in the room.
 - Settings page at `http://popstatus.local` with a live view of the bar at the top, effects as tiles and changes applied as you make them, a simple one-tap page for your phone at `/quick`, and a button to find printers on your network.
