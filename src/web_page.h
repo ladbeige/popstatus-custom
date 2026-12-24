@@ -115,14 +115,16 @@ const stripH=c=>c.replace('#','').toUpperCase();
 const PRE=[['000000','000000'],['FFFFFF','000000'],['FFFFFF','000000'],['FFFFFF','000000'],['0080FF','000000'],['FFFFFF','000000'],['FFFFFF','000000'],['FFFFFF','000000'],
 ['FFFFFF','0040FF'],['FFFFFF','000000'],['FF0000','000000'],['FF0000','000000'],['FFC020','FFFFFF'],['0040FF','000000'],['2080FF','000000'],['40A0FF','000000'],
 ['FF0000','000000'],['00D0FF','FF8000'],['00FF40','000000'],['FF0000','FFFFFF'],['40C0FF','000000'],['FFFFFF','2060FF'],['FF8000','0080FF'],['60A0FF','FFFFFF'],['FF3010','60A0FF'],
-['FF0000','FFFFFF'],['FF0000','0000FF'],['FF0000','FFFFFF'],['FF8000','000000'],['FF8000','000000'],['FF8000','000000'],['FFF0C0','001028'],['FF9020','FFD080'],['FF4000','FFC000'],['FF4020','300040'],['00FF80','A040FF'],['0060FF','FFFFFF'],['2030A0','C0D0FF'],['60A0FF','001030'],['FFFFFF','001030'],['FF2000','FFD060'],['FF0020','000000'],['FF0000','00FF00'],['FF6000','8000FF'],['FF4040','40A0FF'],['FFFFFF','000000'],['FFFFFF','000000'],['FFFFFF','6080FF'],['60C0FF','FF4000'],['FF3000','0040FF'],['FFE000','FF2020'],['FF40C0','100010'],['00FF60','001008'],['FF00A0','0040FF'],['80C0FF','000000'],['FF3000','00A0FF']];
+['FF0000','FFFFFF'],['FF0000','0000FF'],['FF0000','FFFFFF'],['FF8000','000000'],['FF8000','000000'],['FF8000','000000'],['FFF0C0','001028'],['FF9020','FFD080'],['FF4000','FFC000'],['FF4020','300040'],['00FF80','A040FF'],['0060FF','FFFFFF'],['2030A0','C0D0FF'],['60A0FF','001030'],['FFFFFF','001030'],['FF2000','FFD060'],['FF0020','000000'],['FF0000','00FF00'],['FF6000','8000FF'],['FF4040','40A0FF'],['FFFFFF','000000'],['FFFFFF','000000'],['FFFFFF','6080FF'],['60C0FF','FF4000'],['FF3000','0040FF'],['FFE000','FF2020'],['FF40C0','100010'],['00FF60','001008'],['FF00A0','0040FF'],['80C0FF','000000'],['FF3000','00A0FF'],
+['FF0000','000000'],['40FF20','FF2000'],['FF1800','FFFFFF'],['FFFFFF','000000'],['2050FF','FFFFFF'],['FF0000','FFFFFF'],['FFFFFF','000000'],['40A0FF','FF2000'],['40FF40','40C0FF'],['FF2000','FFD040']];
 const GR=[['Basic',['Solid','Breathing','Flashing','Flowing','Marquee','Colour cycle','Rainbow','Progress bar','Sound reactive','Off']],
-['Sci-fi',['Knight Rider','Cylon eye','Flux capacitor','Lightsaber','Warp core','Tractor beam','HAL 9000','Tron light cycles','Matrix rain','Red alert','Arc reactor','Hyperspace jump','Portal','Teleporter','Proton pack']],
+['Sci-fi',['Knight Rider','Cylon eye','Flux capacitor','Lightsaber','Warp core','Tractor beam','HAL 9000','Tron light cycles','Matrix rain','Red alert','Arc reactor','Hyperspace jump','Portal','Teleporter','Proton pack','KITT voice','Ghost detector','Self-destruct','Five tones','Police box']],
 ['Vehicles',['Ambulance','Police','Fire engine','Hazard lights','Turn signal','Tow truck beacon']],
 ['Cosy',['Candle','Campfire','Lava lamp','Lighthouse','Neon sign','Heartbeat']],
 ['Nature',['Aurora','Ocean waves','Thunderstorm','Rain','Snowfall','Sunrise']],
 ['Party',['Christmas lights','Halloween','Fireworks','Disco','Strobe','Twinkling stars']],
 ['Fun',['Comet','Meteor shower','Bouncing ball','Pac-Man','Sonar','Plasma']],
+['Games',['Race start','Star power','Shield recharge','Space Invaders','Boss fight']],
 ['Music',['Live band']]];
 let C,EF=[],ST=[],mode='follow';
 const post=o=>fetch('/api/config',{method:'POST',body:JSON.stringify(o)});

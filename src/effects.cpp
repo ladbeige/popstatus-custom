@@ -56,7 +56,7 @@ struct Layer {
 static Adafruit_NeoPixel strip(MAX_LEDS, PIN_LED, NEO_RGB + NEO_KHZ800);
 static Layer cur, prev;
 static uint32_t transStart = 0;
-static bool saberRetract = false;   // prev layer is a lightsaber retracting
+static float outro = 0;              // seconds the previous effect gets to finish first (lightsaber retracting, race start, boss blowing up)
 static uint32_t lastFrame = 0;
 static RGBf outA[MAX_LEDS], outB[MAX_LEDS];
 
@@ -73,7 +73,7 @@ static void stamp(Layer &L, int n, float pos, float width, RGBf c) {
 }
 static int spawn(Layer &L) { for (int i = 0; i < MAXP; i++) if (!L.pon[i]) { L.pon[i] = true; return i; } return -1; }
 
-// Render one layer into out[]. retract: <0 none, else 0..1 how far a lightsaber has retracted.
+// Render one layer into out[]. retract: <0 none, else 0..1 how far the ending of the effect is (see outro).
 static void render(Layer &L, int n, float dt, const FxInputs &in, RGBf *out, float retract) {
   const Look &k = L.look;
   float t = (millis() - L.t0) / 1000.f;
@@ -771,6 +771,241 @@ static void render(Layer &L, int n, float dt, const FxInputs &in, RGBf *out, flo
     }
   } break;
 
+  case FX_VOICE: {
+    // talks by itself; when the room is loud enough the microphone takes over for a moment
+    if (in.sound > 0.35f) L.m[4] = 1.5f; else L.m[4] = fmaxf(0, L.m[4] - dt);
+    if (t >= L.m[1]) {
+      L.m[3] -= 1;
+      if (L.m[3] < -1) L.m[3] = 6 + rnd() % 12;                 // syllables in the next sentence
+      bool gap = L.m[3] < 0;
+      L.m[2] = gap ? 0 : 0.25f + 0.75f * frand();
+      L.m[1] = t + (gap ? 0.7f + 0.8f * frand() : 0.07f + 0.1f * frand()) / sp;
+    }
+    float want = L.m[4] > 0 ? clamp01(in.sound * 1.3f) : L.m[2];
+    L.m[0] += (want - L.m[0]) * clamp01(dt * (want > L.m[0] ? 35.f : 14.f));
+    float len = L.m[0] * (half + 0.5f);
+    for (int i = 0; i < n; i++) {
+      float d = fabsf(i - c);
+      out[i] = add(mul(c1, clamp01(len - d) * (1 - 0.35f * d / half)), mul(c1, 0.03f));
+    }
+  } break;
+
+  case FX_GHOST: {
+    // the ghost drifts closer and further away; pulses run outwards faster and change from c1 to c2 as it gets close
+    float p = 0.5f - 0.5f * cosf(t * sp * 0.55f);
+    p = clamp01(p * 0.8f + 0.2f * (0.5f + 0.5f * sinf(t * sp * 1.7f)));
+    L.m[0] += dt * sp * (0.5f + 2.6f * p * p);
+    RGBf col = mix(c1, c2, clamp01((p - 0.45f) * 2.2f));
+    bool alarm = p > 0.85f && frac(t * 5) < 0.5f;
+    for (int i = 0; i < n; i++) {
+      float dn = fabsf(i - c) / half;
+      float v = powf(frac(L.m[0] - dn * 1.3f), 3) * (0.5f + 0.5f * p);
+      out[i] = (alarm && dn > 0.8f) ? mix(c2, WHITE, 0.5f) : add(mul(col, v), mul(col, 0.03f));
+    }
+  } break;
+
+  case FX_DESTRUCT: {
+    // blocks go out one at a time, faster and faster, then a flash
+    float u = frac(t / (11.f / sp));
+    int nb = max(2, n / 3), bw = max(1, n / nb);
+    float x = u / 0.76f;
+    int left = x < 1 ? (int)ceilf(nb * (1 - x * x)) : 0;
+    float fl = u < 0.76f ? 0 : (u < 0.79f ? 1.f : clamp01(1 - (u - 0.79f) / 0.14f));
+    int step = (int)(t * 9);
+    for (int i = 0; i < n; i++) {
+      int b = i / bw;
+      bool on = b < left && (bw < 3 || i % bw != bw - 1);
+      float v = 0.7f + 0.3f * hash01((uint32_t)(b * 71 + step * 503));
+      if (b == left - 1) v = 0.35f + 0.65f * (0.5f + 0.5f * sinf(t * 14));
+      RGBf fire = mix(c1, c2, fl);
+      out[i] = on ? mul(c1, v) : mul(fire, fl * fl);
+    }
+  } break;
+
+  case FX_FIVETONE: {
+    // five notes, low on the left and high on the right, then a quicker answer
+    static const uint8_t place[5] = { 3, 4, 2, 0, 1 };
+    static const float hue[5] = { 0.78f, 0.60f, 0.36f, 0.11f, 0.0f };
+    float T = 6.6f, u = fmodf(t * sp / 1.25f, T);
+    fadeTrail(L, n, dt, 0.22f / sp);
+    int note = -1; bool answer = u >= 3.7f;
+    if (!answer) { float s = u / 0.55f; if (u < 3.3f) note = min(4, (int)s); if (note < 4 && note >= 0 && frac(s) > 0.8f) note = -1; }
+    else { float s = (u - 3.7f) / 0.3f; if (u < 5.6f) note = min(4, (int)s); if (note < 4 && note >= 0 && frac(s) > 0.75f) note = -1; }
+    if (note >= 0) {
+      int z = place[note], a = z * n / 5, b = (z + 1) * n / 5;
+      RGBf col = hsv(hue[z], answer ? 0.55f : 1.f, 1);
+      for (int i = a; i < b; i++) L.trail[i] = maxc(L.trail[i], col);
+    }
+    for (int i = 0; i < n; i++) out[i] = add(L.trail[i], mul(hsv(hue[min(4, i * 5 / n)], 1, 1), 0.03f));
+  } break;
+
+  case FX_POLICEBOX: {
+    // fades in and out as it lands: each pulse is more solid than the last, it stays a while, then it leaves again
+    float u = frac(t / (19.f / sp));
+    float solid = u < 0.42f ? u / 0.42f : (u < 0.62f ? 1.f : (u < 0.95f ? 1 - (u - 0.62f) / 0.33f : 0.f));
+    float pulse = 0.5f - 0.5f * cosf(2 * PI * t * sp / 2.1f);
+    float v = solid * solid + (1 - solid) * pulse * (0.25f + 0.75f * solid);
+    if (u >= 0.95f) v = 0;
+    float lamp = u >= 0.95f ? 0 : (solid >= 1 ? 1.f : pulse);
+    for (int i = 0; i < n; i++) {
+      float d = fabsf(i - c), dn = d / half;
+      RGBf o = mul(c1, v * (0.75f + 0.25f * (1 - dn)));
+      out[i] = add(o, mul(c2, lamp * expf(-d * d / 2.2f)));
+    }
+  } break;
+
+  case FX_RACE: {
+    // Five red lights, then lights out and away. While the printer heats up each light is a fifth of the way there,
+    // and the start itself is played as the way out of this effect (retract) when the print begins.
+    float go = -1, lit = 0;
+    if (retract >= 0) go = retract * 1.3f;
+    else if (in.live == 1) { L.m[9] = 1; lit = clamp01(in.heat) * 5; }
+    else {
+      L.m[9] = 0;
+      if (L.m[1] == 0) { L.m[0] = t; L.m[1] = 0.6f + 1.4f * frand(); }     // m1: how long all five are held
+      float e = (t - L.m[0]) * sp / 1.25f;
+      if (e < 5 * 0.85f) lit = floorf(e / 0.85f) + 1;
+      else if (e < 5 * 0.85f + L.m[1]) lit = 5;
+      else { go = e - 5 * 0.85f - L.m[1]; if (go > 2.f) L.m[1] = 0; }
+    }
+    fadeTrail(L, n, dt, 0.12f);
+    if (go > 0.25f) {
+      float g = go - 0.25f, pos = (4 * g + 34 * g * g) * n / 27.f;
+      if (pos < n + 4) stamp(L, n, pos, 1.8f, c2);
+      if (pos > n) L.m[2] = 1;
+    }
+    for (int i = 0; i < n; i++) {
+      int z = min(4, i * 5 / n), a = z * n / 5, b = (z + 1) * n / 5;
+      bool gap = b - a >= 3 && i == b - 1 && z < 4;
+      float v = go >= 0 || gap ? 0 : clamp01(lit - z);
+      if (v > 0 && v < 1) v *= 0.35f + 0.35f * sinf(t * 5);                 // the light being worked on
+      out[i] = add(mul(c1, go >= 0 || gap ? 0.f : fmaxf(0.04f, v)), L.trail[i]);
+    }
+  } break;
+
+  case FX_STAR: {
+    int step = (int)(t * sp * 7);
+    for (int i = 0; i < n; i++) {
+      RGBf col = hsv((i / 3) * 0.17f + step * 0.13f, 0.95f, 1);
+      float s = hash01((uint32_t)(i * 977 + (int)(t * sp * 12) * 131));
+      out[i] = s > 0.93f ? WHITE : mul(col, 0.8f);
+    }
+  } break;
+
+  case FX_SHIELD: {
+    // m0 shield left, m1 timer, m2 hit flash, m3 stage: 0 full, 1 being hit, 2 empty, 3 recharging; m4 where it was hit
+    if (L.m[5] == 0) { L.m[5] = 1; L.m[0] = 1; L.m[1] = 1.5f; }
+    L.m[1] -= dt * sp / 1.25f; L.m[2] *= expf(-dt / 0.09f);
+    int stage = (int)L.m[3];
+    if (stage == 3) L.m[0] = clamp01(L.m[0] + dt * sp / 1.25f / 1.4f);
+    if (stage == 3 ? L.m[0] >= 1 : L.m[1] <= 0) {
+      if (stage == 0) { L.m[3] = 1; }
+      else if (stage == 1) {
+        L.m[0] -= 0.14f + 0.16f * frand(); L.m[2] = 1; L.m[4] = frand(); L.m[1] = 0.2f + 0.5f * frand();
+        if (L.m[0] <= 0.05f) { L.m[0] = 0; L.m[3] = 2; L.m[1] = 2.4f; }
+      }
+      else if (stage == 2) { L.m[3] = 3; }
+      else { L.m[3] = 0; L.m[1] = 2.5f; L.m[2] = 0.6f; L.m[4] = 1; }
+    }
+    float edge = L.m[0] * n;
+    bool alarm = (int)L.m[3] == 2 && frac(t * 2.5f) < 0.5f;
+    for (int i = 0; i < n; i++) {
+      float v = clamp01(edge - i);
+      RGBf o = mul(c1, v * (0.7f + 0.15f * sinf(i * 0.6f - t * 3 * sp)));
+      if ((int)L.m[3] == 3 && fabsf(i - edge) < 1.2f) o = mix(c1, WHITE, 0.7f);
+      float dh = (i - L.m[4] * edge) / 2.f;
+      o = add(o, mul(WHITE, L.m[2] * (0.25f * v + expf(-dh * dh))));
+      if (alarm) o = add(o, mul(c2, 0.7f)); else o = add(o, mul(c2, 0.03f));
+      out[i] = o;
+    }
+  } break;
+
+  case FX_INVADERS: {
+    // m0 front invader, m1 how many are shot, m2 next step, m3 shot (-1 none), m4 next shot, m5 wave size
+    if (L.m[5] == 0) {
+      L.m[5] = constrain(n / 7, 1, 4); L.m[1] = 0; L.m[3] = -1;
+      L.m[0] = n - 1 - (L.m[5] - 1) * 4; L.m[2] = t + 0.5f / sp; L.m[4] = t + 0.9f / sp;
+    }
+    fadeTrail(L, n, dt, 0.13f);
+    int wave = (int)L.m[5], shot = (int)L.m[1];
+    if (shot >= wave) { if (t >= L.m[2]) L.m[5] = 0; }
+    else {
+      if (t >= L.m[2]) { L.m[0] -= 1; L.m[2] = t + 0.62f / sp; }
+      float front = L.m[0] + shot * 4;
+      if (front < 3) { for (int i = 0; i < n; i++) L.trail[i] = mul(c1, 0.8f); L.m[1] = wave; L.m[2] = t + 1.f / sp; L.m[3] = -1; }
+      else if (L.m[3] < 0) { if (t >= L.m[4]) L.m[3] = 1; }
+      else {
+        L.m[3] += dt * 20 * sp;
+        if (L.m[3] >= front) {
+          stamp(L, n, front, 2.4f, mix(c1, WHITE, 0.6f));
+          L.m[3] = -1; L.m[1] += 1; L.m[4] = t + (0.5f + 0.6f * frand()) / sp;
+          if ((int)L.m[1] >= wave) L.m[2] = t + 1.2f / sp;
+        }
+      }
+    }
+    for (int i = 0; i < n; i++) out[i] = L.trail[i];
+    for (int j = (int)L.m[1]; j < wave; j++)
+      for (int w = 0; w < 2; w++) { int i = (int)L.m[0] + j * 4 + w; if (i >= 0 && i < n) out[i] = mul(c1, ((int)L.m[0] + w) & 1 ? 1.f : 0.45f); }
+    out[0] = c2; if (n > 12) out[1] = mul(c2, 0.5f);
+    int b = (int)L.m[3]; if (b > 0 && b < n) out[b] = WHITE;
+  } break;
+
+  case FX_BOSS: {
+    // A health bar. While printing it is the part of the print that is left, and the boss blows up when the print is done
+    // (as the way out of this effect, or here if the "complete" look is this effect too).
+    // m0 health, m1 the old health still draining, m2 next hit, m3 stage: 0 filling, 1 fight, 2 blow up, 3 won; m4 stage start, m5 flash
+    float boom = -1;
+    if (retract >= 0) boom = retract;
+    else {
+      if (in.live == 2) {
+        float h = 1 - clamp01(in.progress);
+        if (L.m[9] == 0) { L.m[9] = 1; L.m[0] = L.m[1] = h; L.m[2] = t + 2; }
+        L.m[3] = 1; L.m[0] = h;
+        L.m[8] = in.progress;
+        if (t >= L.m[2]) { L.m[5] = 1; L.m[2] = t + (2.5f + 3 * frand()) / sp; }
+      } else if (in.live == 3) {
+        if (L.m[3] < 2) { L.m[3] = 2; L.m[4] = t; }
+        if (L.m[3] == 2 && t - L.m[4] > 1.6f) L.m[3] = 3;
+      } else {
+        L.m[9] = 0;
+        float e = (t - L.m[4]) * sp;
+        if (L.m[3] == 3) L.m[3] = 0;
+        if (L.m[3] == 0) { L.m[0] = L.m[1] = clamp01(e / 1.4f); if (e >= 1.8f) { L.m[3] = 1; L.m[2] = t + 0.4f / sp; } }
+        else if (L.m[3] == 1 && t >= L.m[2]) {
+          L.m[0] -= 0.07f + 0.15f * frand(); L.m[5] = 1; L.m[2] = t + (0.35f + 0.7f * frand()) / sp;
+          if (L.m[0] <= 0.03f) { L.m[0] = L.m[1] = 0; L.m[3] = 2; L.m[4] = t; }
+        }
+        else if (L.m[3] == 2 && e > 2.4f) { L.m[3] = 0; L.m[4] = t; }
+      }
+      if (L.m[3] == 2) boom = clamp01((t - L.m[4]) / 1.6f);
+    }
+    L.m[5] *= expf(-dt / 0.1f);
+    L.m[1] = fmaxf(L.m[0], L.m[1] - dt * 0.35f * sp);
+    if (boom >= 0) {
+      float r = boom * 1.5f * (half + 2), k2 = (1 - boom) * (1 - boom);
+      int step = (int)(t * 22);
+      for (int i = 0; i < n; i++) {
+        float d = fabsf(i - c), dd = d - r;
+        float ember = hash01((uint32_t)(i * 313 + step * 7919));
+        RGBf o = mul(mix(c1, c2, ember), d < r ? k2 * (0.3f + 0.7f * ember) : 0);
+        o = add(o, mul(mix(c2, WHITE, 0.6f), expf(-dd * dd / 3.f) * (1 - boom)));
+        out[i] = boom < 0.07f ? WHITE : o;
+      }
+    } else if (L.m[3] == 3) {
+      for (int i = 0; i < n; i++) {
+        float h = hash01((uint32_t)(i * 7919 + 13)), s = 0.5f + 0.5f * sinf(t * sp * (1.2f + 2.2f * h) + h * 40);
+        out[i] = mul(c2, 0.12f + 0.88f * powf(s, 8));
+      }
+    } else {
+      float hp = L.m[0] * n, old = L.m[1] * n;
+      for (int i = 0; i < n; i++) {
+        float v = clamp01(hp - i), g = clamp01(old - i) - v;
+        RGBf o = add(mul(mix(c1, WHITE, L.m[5] * 0.6f), v * (0.8f + 0.2f * sinf(t * 2.5f + i * 0.4f))), mul(c2, fmaxf(0, g)));
+        out[i] = add(o, mul(c1, 0.03f));
+      }
+    }
+  } break;
+
   default: for (int i = 0; i < n; i++) out[i] = BLACK;
   }
 }
@@ -797,7 +1032,7 @@ static bool sameLook(const Look &a, const Look &b) {
   return a.effect == b.effect && a.c1 == b.c1 && a.c2 == b.c2 && a.speed == b.speed && a.bright == b.bright;
 }
 
-void fxSetLook(const Look &look) {
+void fxSetLook(const Look &look, uint8_t nowLive) {
   if (tripleOn) { tripleOn = false; prev.active = false; cur.reset(look, millis()); return; }
   if (cur.active && sameLook(cur.look, look)) return;
   uint32_t now = millis();
@@ -806,9 +1041,12 @@ void fxSetLook(const Look &look) {
     return;
   }
   prev = cur;
-  saberRetract = prev.look.effect == FX_SABER;
+  // the race starts and the boss dies only when they were following a real print (m[9]) that got that far
+  outro = prev.look.effect == FX_SABER ? 0.45f
+        : prev.look.effect == FX_RACE && prev.m[9] > 0 && nowLive == 2 ? 1.3f
+        : prev.look.effect == FX_BOSS && prev.m[9] > 0 && nowLive == 3 ? 1.6f : 0;
   transStart = now;
-  cur.reset(look, now + (saberRetract ? 450 : 0));
+  cur.reset(look, now + (uint32_t)(outro * 1000));
 }
 
 static uint8_t shownPx[MAX_LEDS][3];
@@ -843,10 +1081,10 @@ void fxFrame(const FxInputs &in) {
     }
   } else {
     float tr = (now - transStart) / 1000.f;
-    bool inTrans = prev.active && (saberRetract ? tr < 0.45f : tr < 0.35f);
+    bool inTrans = prev.active && tr < (outro > 0 ? outro : 0.35f);
 
-    if (inTrans && saberRetract) {
-      render(prev, n, dt, in, outA, tr / 0.45f);
+    if (inTrans && outro > 0) {
+      render(prev, n, dt, in, outA, tr / outro);
       float k = prev.look.bright / 100.f;
       for (int i = 0; i < n; i++) outA[i] = mul(outA[i], k);
     } else {

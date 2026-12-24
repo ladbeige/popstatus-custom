@@ -12,7 +12,8 @@ static const char *EFFECT_NAMES[FX_COUNT] = {
   "Knight Rider", "Cylon eye", "Flux capacitor", "Lightsaber", "Warp core", "Tractor beam",
   "HAL 9000", "Tron light cycles", "Matrix rain", "Red alert", "Arc reactor", "Hyperspace jump",
   "Portal", "Teleporter", "Proton pack",
-  "Ambulance", "Police", "Fire engine", "Hazard lights", "Turn signal", "Tow truck beacon", "Lighthouse", "Candle", "Campfire", "Lava lamp", "Aurora", "Ocean waves", "Thunderstorm", "Rain", "Snowfall", "Sunrise", "Heartbeat", "Christmas lights", "Halloween", "Fireworks", "Disco", "Strobe", "Twinkling stars", "Comet", "Bouncing ball", "Pac-Man", "Neon sign", "Sonar", "Plasma", "Meteor shower", "Live band"
+  "Ambulance", "Police", "Fire engine", "Hazard lights", "Turn signal", "Tow truck beacon", "Lighthouse", "Candle", "Campfire", "Lava lamp", "Aurora", "Ocean waves", "Thunderstorm", "Rain", "Snowfall", "Sunrise", "Heartbeat", "Christmas lights", "Halloween", "Fireworks", "Disco", "Strobe", "Twinkling stars", "Comet", "Bouncing ball", "Pac-Man", "Neon sign", "Sonar", "Plasma", "Meteor shower", "Live band",
+  "KITT voice", "Ghost detector", "Self-destruct", "Five tones", "Police box", "Race start", "Star power", "Shield recharge", "Space Invaders", "Boss fight"
 };
 static const char *STATE_NAMES[ST_COUNT] = {
   "Offline", "Idle", "Heating", "Printing", "Paused", "Complete", "Error"
@@ -81,7 +82,17 @@ static const uint32_t FX_COLORS[FX_COUNT][2] = {
   {0x00FF60, 0x001008},
   {0xFF00A0, 0x0040FF},
   {0x80C0FF, 0x000000},
-  {0xFF3000, 0x00A0FF}
+  {0xFF3000, 0x00A0FF},
+  {0xFF0000, 0x000000},
+  {0x40FF20, 0xFF2000},
+  {0xFF1800, 0xFFFFFF},
+  {0xFFFFFF, 0x000000},
+  {0x2050FF, 0xFFFFFF},
+  {0xFF0000, 0xFFFFFF},
+  {0xFFFFFF, 0x000000},
+  {0x40A0FF, 0xFF2000},
+  {0x40FF40, 0x40C0FF},
+  {0xFF2000, 0xFFD040}
 };
 uint32_t effectColor(uint8_t id, int which) { return id < FX_COUNT ? FX_COLORS[id][which ? 1 : 0] : 0xFFFFFF; }
 const char *effectName(uint8_t id) { return id < FX_COUNT ? EFFECT_NAMES[id] : "?"; }

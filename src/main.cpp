@@ -173,19 +173,18 @@ static void pollPrinter() {
   fxin.progress = s["virtual_sdcard"]["progress"] | 0.f;
 
   bool allReached = targetReached(s["heater_bed"]);
-  float frac = heatFraction(s["heater_bed"]); int cnt = 1;
+  // only heaters that are switched on count, or the idle nozzles of a multi-tool printer look like progress
+  bool bedOn = (float)(s["heater_bed"]["target"] | 0.f) > 0;
+  float frac = bedOn ? heatFraction(s["heater_bed"]) : 0; int cnt = bedOn ? 1 : 0;
   const char *ex[] = { "extruder", "extruder1", "extruder2", "extruder3" };
   for (const char *e : ex) {
     JsonVariantConst o = s[e];
     if (o.isNull()) continue;
     if (!targetReached(o)) allReached = false;
-    frac += heatFraction(o); cnt++;
+    if ((float)(o["target"] | 0.f) > 0) { frac += heatFraction(o); cnt++; }
   }
-  bool anyTarget = false;
-  if ((float)(s["heater_bed"]["target"] | 0.f) > 0) anyTarget = true;
-  for (const char *e : ex) if ((float)(s[e]["target"] | 0.f) > 0) anyTarget = true;
-  fxin.heat = frac / cnt;
-  fxin.heating = anyTarget && !allReached;
+  fxin.heat = cnt ? frac / cnt : 1;
+  fxin.heating = cnt > 0 && !allReached;
 
   PState ns;
   if (strcmp(wh, "ready") != 0) ns = ST_ERROR;
@@ -429,7 +428,16 @@ void loop() {
     chosen = &demoLook;
   }
   bool trio = !demoOn && !previewActive && !apMode && cfg.manual && cfg.triple;
-  if (trio) fxSetTriple(cfg.tripleLooks); else fxSetLook(*chosen);
+  // Effects that follow a print get told what the printer is doing. Not in demo mode or a preview, and an effect that is
+  // always on does not sit in "done" after a print.
+  bool follows = chosen == &cfg.states[shown], always = trio || chosen == &cfg.manualLook;
+  fxin.live = 0;
+  if (printerLink && (follows || always)) {
+    if (pstate == ST_HEATING) fxin.live = 1;
+    else if (pstate == ST_PRINTING) fxin.live = 2;
+    else if (pstate == ST_COMPLETE && follows) fxin.live = 3;
+  }
+  if (trio) fxSetTriple(cfg.tripleLooks); else fxSetLook(*chosen, fxin.live);
   fxin.soundMod = !trio && chosen->react && chosen->effect != FX_SOUND;
 
   bool feed = millis() - feedAt < 1500;   // a song is being sent from the music page: use it instead of the microphone
